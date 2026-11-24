@@ -2,7 +2,10 @@
 
 from pathlib import Path
 
-import pygame
+import pico2d
+
+from camera import Camera
+from rect import Rect
 
 
 CAULDRON_FRAME_SIZE = 32
@@ -25,40 +28,23 @@ CAULDRON_PATH = (
 class Cauldron:
     """A centered, animated cauldron with a smaller collision area."""
 
-    def __init__(self, map_rect: pygame.Rect, top: int) -> None:
-        self.frames = self._load_frames()
+    def __init__(self, map_rect: Rect, top: float) -> None:
+        self.image = pico2d.load_image(str(CAULDRON_PATH))
         self.frame_index = 0
         self.frame_timer = 0.0
-        self.rect = pygame.Rect(
-            map_rect.centerx - CAULDRON_SIZE // 2,
-            top,
+        self.rect = Rect(
+            map_rect.centerx - CAULDRON_SIZE / 2,
+            top - CAULDRON_SIZE,
             CAULDRON_SIZE,
             CAULDRON_SIZE,
         )
-        self.collision_rect = pygame.Rect(
-            self.rect.centerx - CAULDRON_COLLISION_SIZE // 2,
-            self.rect.top + (CAULDRON_SIZE - CAULDRON_COLLISION_SIZE) // 2,
+        collision_top = self.rect.top - (CAULDRON_SIZE - CAULDRON_COLLISION_SIZE) / 2
+        self.collision_rect = Rect(
+            self.rect.centerx - CAULDRON_COLLISION_SIZE / 2,
+            collision_top - CAULDRON_COLLISION_HEIGHT,
             CAULDRON_COLLISION_SIZE,
             CAULDRON_COLLISION_HEIGHT,
         )
-
-    @staticmethod
-    def _load_frames() -> list[pygame.Surface]:
-        sheet = pygame.image.load(CAULDRON_PATH).convert_alpha()
-        frames = []
-        for index in range(CAULDRON_FRAME_COUNT):
-            frame = sheet.subsurface(
-                pygame.Rect(
-                    index * CAULDRON_FRAME_SIZE,
-                    0,
-                    CAULDRON_FRAME_SIZE,
-                    CAULDRON_FRAME_SIZE,
-                )
-            )
-            frames.append(
-                pygame.transform.scale(frame, (CAULDRON_SIZE, CAULDRON_SIZE))
-            )
-        return frames
 
     def update(self, delta_time: float) -> None:
         self.frame_timer += delta_time
@@ -66,5 +52,11 @@ class Cauldron:
             self.frame_timer -= CAULDRON_FRAME_DURATION
             self.frame_index = (self.frame_index + 1) % CAULDRON_FRAME_COUNT
 
-    def draw(self, surface: pygame.Surface) -> None:
-        surface.blit(self.frames[self.frame_index], self.rect)
+    def draw(self, camera: Camera) -> None:
+        self.image.clip_draw_to_origin(
+            self.frame_index * CAULDRON_FRAME_SIZE,
+            0,
+            CAULDRON_FRAME_SIZE,
+            CAULDRON_FRAME_SIZE,
+            *camera.sprite_area(self.rect),
+        )

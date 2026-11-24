@@ -1,35 +1,52 @@
-"""Pygame application setup and main loop."""
+"""Pico2D canvas setup and main loop."""
 
-import sys
+import ctypes
 
-import pygame
+import pico2d
 
 from game_world import GameWorld
 
 
 class GameFramework:
-    """Initializes Pygame and runs the game world."""
+    """Opens the Pico2D canvas and runs the game world."""
 
     def run(self) -> None:
-        pygame.init()
-        screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
-        pygame.display.set_caption("Witch's Little Workshop - Map Prototype")
-        clock = pygame.time.Clock()
-        world = GameWorld()
+        self._open_fullscreen_canvas()
+        world = GameWorld(pico2d.get_canvas_width(), pico2d.get_canvas_height())
         running = True
+        previous_time = pico2d.get_time()
 
         while running:
-            delta_time = clock.tick(60) / 1000
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT or (
-                    event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
+            current_time = pico2d.get_time()
+            delta_time = current_time - previous_time
+            previous_time = current_time
+
+            for event in pico2d.get_events():
+                if event.type == pico2d.SDL_QUIT or (
+                    event.type == pico2d.SDL_KEYDOWN
+                    and event.key == pico2d.SDLK_ESCAPE
                 ):
                     running = False
                 world.handle_event(event)
 
             world.update(delta_time)
-            world.draw(screen)
-            pygame.display.flip()
+            world.draw()
+            pico2d.update_canvas()
 
-        pygame.quit()
-        sys.exit()
+        # Images must be released before their renderer is destroyed.
+        del world
+        pico2d.close_canvas()
+
+    @staticmethod
+    def _open_fullscreen_canvas() -> None:
+        # Pico2D needs an explicit size, so ask SDL for the desktop resolution.
+        pico2d.SDL_Init(pico2d.SDL_INIT_VIDEO)
+        mode = pico2d.SDL_DisplayMode()
+        pico2d.SDL_GetDesktopDisplayMode(0, ctypes.byref(mode))
+        pico2d.open_canvas(mode.w, mode.h, sync=True)
+        # Borderless fullscreen; open_canvas(full=True) would switch display mode.
+        pico2d.SDL_SetWindowFullscreen(
+            pico2d.pico2d.window,
+            pico2d.SDL_WINDOW_FULLSCREEN_DESKTOP,
+        )
+        pico2d.hide_lattice()

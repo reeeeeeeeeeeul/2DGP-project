@@ -1,9 +1,10 @@
 """Game state and rendering for the workshop scene."""
 
-import pygame
+import pico2d
 
+from camera import Camera
 from character import Character
-from customer import Customer, SPEECH_FRAME_SIZE, SPEECH_SCALE
+from customer import Customer
 from map import WorkshopMap
 
 
@@ -11,20 +12,17 @@ BACKGROUND_COLOR = (35, 28, 43)
 
 
 class GameWorld:
-    """Owns the map and player and coordinates their updates."""
+    """Owns the map and characters and coordinates their updates."""
 
-    def __init__(self) -> None:
+    def __init__(self, canvas_width: int, canvas_height: int) -> None:
+        self.canvas_width = canvas_width
+        self.canvas_height = canvas_height
         self.workshop_map = WorkshopMap()
-        self.character = Character(
-            self.workshop_map.rect,
-            self.workshop_map.collision_rects[0].height,
-        )
-        self.customer = Customer(
-            self.workshop_map.rect,
-            self.workshop_map.collision_rects[0].height,
-        )
+        self.camera = Camera(self.workshop_map.rect, canvas_width, canvas_height)
+        self.character = Character(self.workshop_map.rect)
+        self.customer = Customer(self.workshop_map.rect, self.camera.scale)
 
-    def handle_event(self, event: pygame.event.Event) -> None:
+    def handle_event(self, event: pico2d.Event) -> None:
         self.character.handle_event(event)
 
     def update(self, delta_time: float) -> None:
@@ -40,66 +38,17 @@ class GameWorld:
             self.workshop_map.collision_rects,
         )
 
-    def draw(self, screen: pygame.Surface) -> None:
-        screen.fill(BACKGROUND_COLOR)
-        self.workshop_map.draw(screen)
-        display_origin = self.workshop_map.get_display_origin(screen.get_size())
-        display_scale = self.workshop_map.get_display_scale(screen.get_size())
-        display_character = pygame.transform.scale(
-            self.character.sprite,
-            (
-                round(self.character.rect.width * display_scale),
-                round(self.character.rect.height * display_scale),
-            ),
+    def draw(self) -> None:
+        pico2d.clear_canvas()
+        pico2d.draw_rectangle(
+            0,
+            0,
+            self.canvas_width - 1,
+            self.canvas_height - 1,
+            *BACKGROUND_COLOR,
+            filled=True,
         )
-        screen.blit(
-            display_character,
-            (
-                display_origin[0] + round(self.character.rect.x * display_scale),
-                display_origin[1] + round(self.character.rect.y * display_scale),
-            ),
-        )
-        self.workshop_map.draw_foreground(screen)
-        display_customer = pygame.transform.scale(
-            self.customer.sprite,
-            (
-                round(self.customer.rect.width * display_scale),
-                round(self.customer.rect.height * display_scale),
-            ),
-        )
-        screen.blit(
-            display_customer,
-            (
-                display_origin[0] + round(self.customer.rect.x * display_scale),
-                display_origin[1] + round(self.customer.rect.y * display_scale),
-            ),
-        )
-        if self.customer.is_arrived:
-            speech_source_size = SPEECH_FRAME_SIZE * SPEECH_SCALE
-            speech_size = round(speech_source_size * display_scale)
-            display_speech_indicator = pygame.transform.scale(
-                self.customer.speech_indicator,
-                (speech_size, speech_size),
-            )
-            screen.blit(
-                display_speech_indicator,
-                (
-                    display_origin[0]
-                    + round(
-                        (
-                            self.customer.rect.centerx
-                            - speech_source_size / 2
-                        )
-                        * display_scale
-                    ),
-                    display_origin[1]
-                    + round(
-                        (
-                            self.customer.rect.top
-                            - speech_source_size
-                            - 2
-                        )
-                        * display_scale
-                    ),
-                ),
-            )
+        self.workshop_map.draw(self.camera)
+        self.character.draw(self.camera)
+        self.workshop_map.draw_foreground(self.camera)
+        self.customer.draw(self.camera)

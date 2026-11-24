@@ -1,17 +1,33 @@
-"""Automatic customer movement and animation."""
+"""Automatic customer movement, animation, and random order."""
 
+import ctypes
+import math
+import os
+import random
 from pathlib import Path
 
-import pygame
+import pico2d
 
+from camera import Camera
 from character import Character, PLAYER_SIZE
+from rect import Rect
 
 
 CUSTOMER_SPEED = 80
+ORDERS = ("a", "b", "c", "d", "e", "f")
 SPEECH_FRAME_SIZE = 11
-SPEECH_FRAME_COUNT = 8
+# Frames 0-6 open the bubble; frame 6 is empty and frame 7 (unused) has dots.
+SPEECH_FRAME_COUNT = 7
 SPEECH_FRAME_DURATION = 0.15
 SPEECH_SCALE = 2
+SPEECH_SIZE = SPEECH_FRAME_SIZE * SPEECH_SCALE
+SPEECH_GAP = 2
+# Vertical center of the order text, measured from the bubble's bottom.
+SPEECH_TEXT_CENTER = 6 * SPEECH_SCALE
+SPEECH_TEXT_SIZE = 12
+SPEECH_TEXT_COLOR = (24, 20, 37)
+# Korean/English font that ships with Pico2D.
+FONT_PATH = Path(os.environ["PICO2D_DATA_PATH"]) / "ConsolaMalgun.ttf"
 SPEECH_INDICATORS_PATH = (
     Path(__file__).parent
     / "tiny-speech-indicators"
@@ -23,65 +39,33 @@ SPEECH_INDICATORS_PATH = (
 class Customer(Character):
     """A customer who enters from the lower-right and walks to the center."""
 
-    def __init__(self, map_rect: pygame.Rect, wall_thickness: int) -> None:
-        super().__init__(map_rect, wall_thickness)
-        self.rect.topleft = (
-            map_rect.right - PLAYER_SIZE,
-            map_rect.bottom - PLAYER_SIZE,
-        )
-        self._position = pygame.Vector2(self.rect.topleft)
-        self._target = pygame.Vector2(
-            map_rect.centerx - PLAYER_SIZE / 2,
-            self._position.y,
-        )
-        self._path = [self._target.copy()]
+    def __init__(self, map_rect: Rect, display_scale: float) -> None:
+        super().__init__(map_rect)
+        self.rect.right = map_rect.right
+        self.rect.bottom = map_rect.bottom
+        self._path = [(map_rect.centerx - PLAYER_SIZE / 2, self.rect.bottom)]
         self._path_index = 0
-        self._speech_frames = self._load_speech_frames()
+        self.speech_image = pico2d.load_image(str(SPEECH_INDICATORS_PATH))
         self._speech_frame_index = 0
         self._speech_timer = 0.0
-        self.speech_indicator = self._speech_frames[0]
+        self.order = random.choice(ORDERS)
+        self._font = pico2d.load_font(
+            str(FONT_PATH),
+            round(SPEECH_TEXT_SIZE * display_scale),
+        )
         self.is_arrived = False
-
-    @staticmethod
-    def _load_speech_frames() -> list[pygame.Surface]:
-        sheet = pygame.image.load(SPEECH_INDICATORS_PATH).convert_alpha()
-        return [
-            sheet.subsurface(
-                pygame.Rect(
-                    index * SPEECH_FRAME_SIZE,
-                    0,
-                    SPEECH_FRAME_SIZE,
-                    SPEECH_FRAME_SIZE,
-                )
-            )
-            for index in range(SPEECH_FRAME_COUNT)
-        ]
 
     def update(
         self,
         delta_time: float,
-        map_rect: pygame.Rect,
-        collision_rects: list[pygame.Rect],
+        map_rect: Rect,
+        collision_rects: list[Rect],
     ) -> None:
         del map_rect, collision_rects
-        is_moving = self._path_index < len(self._path)
-        if is_moving:
-            waypoint = self._path[self._path_index]
-            direction = waypoint - self._position
-            distance = direction.length()
-            if distance == 0:
-                self._path_index += 1
-                is_moving = self._path_index < len(self._path)
-            else:
-                direction.normalize_ip()
-                step = min(CUSTOMER_SPEED * delta_time, distance)
-                self._position += direction * step
-                self.rect.topleft = round(self._position.x), round(self._position.y)
-                self._update_facing(direction)
-                if step == distance:
-                    self._path_index += 1
-                    is_moving = self._path_index < len(self._path)
+        if self._path_index < len(self._path):
+            self._move_to_waypoint(delta_time)
 
+        is_moving = self._path_index < len(self._path)
         if not is_moving:
             self._facing = "up"
             self.is_arrived = True
@@ -89,11 +73,69 @@ class Customer(Character):
 
         self._update_animation(delta_time, is_moving, False)
 
+    def draw(self, camera: Camera) -> None:
+        super().draw(camera)
+        if self.is_arrived:
+            self._draw_speech_indicator(camera)
+
+    def _move_to_waypoint(self, delta_time: float) -> None:
+        target_x, target_y = self._path[self._path_index]
+        offset_x = target_x - self.rect.left
+        offset_y = target_y - self.rect.bottom
+        distance = math.hypot(offset_x, offset_y)
+        step = CUSTOMER_SPEED * delta_time
+        if distance > 0:
+            self._update_facing(offset_x, offset_y)
+        if step >= distance:
+            self.rect.left, self.rect.bottom = target_x, target_y
+            self._path_index += 1
+        else:
+            self.rect.left += offset_x / distance * step
+            self.rect.bottom += offset_y / distance * step
+
     def _update_speech_indicator(self, delta_time: float) -> None:
+        """Play the opening animation once and stay on the empty bubble."""
+        if self._is_speech_open():
+            return
         self._speech_timer += delta_time
-        while self._speech_timer >= SPEECH_FRAME_DURATION:
-            self._speech_timer -= SPEECH_FRAME_DURATION
-            self._speech_frame_index = (
-                self._speech_frame_index + 1
-            ) % SPEECH_FRAME_COUNT
-        self.speech_indicator = self._speech_frames[self._speech_frame_index]
+        self._speech_frame_index = min(
+            int(self._speech_timer / SPEECH_FRAME_DURATION),
+            SPEECH_FRAME_COUNT - 1,
+        )
+
+    def _is_speech_open(self) -> bool:
+        return self._speech_frame_index == SPEECH_FRAME_COUNT - 1
+
+    def _draw_speech_indicator(self, camera: Camera) -> None:
+        speech_rect = Rect(
+            self.rect.centerx - SPEECH_SIZE / 2,
+            self.head_top + SPEECH_GAP,
+            SPEECH_SIZE,
+            SPEECH_SIZE,
+        )
+        self.speech_image.clip_draw_to_origin(
+            self._speech_frame_index * SPEECH_FRAME_SIZE,
+            0,
+            SPEECH_FRAME_SIZE,
+            SPEECH_FRAME_SIZE,
+            *camera.sprite_area(speech_rect),
+        )
+        if self._is_speech_open():
+            self._draw_order(camera, speech_rect)
+
+    def _draw_order(self, camera: Camera, speech_rect: Rect) -> None:
+        x, y, width, _ = camera.sprite_area(speech_rect)
+        text_width = ctypes.c_int()
+        pico2d.TTF_SizeUTF8(
+            self._font.font,
+            self.order.encode("utf-8"),
+            ctypes.byref(text_width),
+            None,
+        )
+        # Font.draw takes the left edge and the vertical center of the text.
+        self._font.draw(
+            x + (width - text_width.value) / 2,
+            y + SPEECH_TEXT_CENTER * camera.scale,
+            self.order,
+            SPEECH_TEXT_COLOR,
+        )
