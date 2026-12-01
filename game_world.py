@@ -8,7 +8,7 @@ from camera import Camera
 from character import Character
 from customer import Customer
 from decoration import ART_PIXEL
-from carried_items import INGREDIENT_SIZE, draw_ingredient_square
+from carried_items import ICON_PIXEL, draw_icon
 from interactable import Carried, IngredientSource, Interactable
 from map import PLAYER_START, WorkshopMap
 from rect import Rect
@@ -141,7 +141,7 @@ class GameWorld:
             )
 
     def _draw_cauldron_contents(self) -> None:
-        """Show what has been put in the cauldron as squares above it."""
+        """Show the icons of what has been put in the cauldron above it."""
         cauldron_rect = self.workshop_map.cauldron.rect
         self._draw_ingredient_row(
             self.workshop_map.cauldron_input.contents,
@@ -155,12 +155,10 @@ class GameWorld:
         centerx: float,
         bottom: float,
     ) -> None:
-        """Draw ingredients as a row of colored squares centered on centerx."""
-        row_width = (
-            len(ingredients) * (INGREDIENT_SIZE + INGREDIENT_SPACING)
-            - INGREDIENT_SPACING
-        )
+        """Draw ingredient icons in a row centered on centerx."""
+        widths = [ingredient.icon.w * ICON_PIXEL for ingredient in ingredients]
+        row_width = sum(widths) + INGREDIENT_SPACING * (len(ingredients) - 1)
         left = centerx - row_width / 2
-        for ingredient in ingredients:
-            draw_ingredient_square(self.camera, left, bottom, ingredient.color)
-            left += INGREDIENT_SIZE + INGREDIENT_SPACING
+        for ingredient, width in zip(ingredients, widths):
+            draw_icon(self.camera, ingredient.icon, left + width / 2, bottom)
+            left += width + INGREDIENT_SPACING

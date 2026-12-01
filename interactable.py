@@ -6,8 +6,9 @@ from pathlib import Path
 import pico2d
 
 from camera import Camera
-from carried_items import EmptyBottle, Potion, draw_ingredient_square, INGREDIENT_SIZE
-from decoration import ART_PIXEL, CUSTOM_ROOT, Decoration
+from carried_items import EmptyBottle, Potion, draw_icon
+from decoration import ART_PIXEL, Decoration
+from recipes import POTION_SHEET_PATH, brew, ingredient_icon_path
 from rect import Rect
 from sprite_mask import AlphaMask
 
@@ -15,7 +16,6 @@ from sprite_mask import AlphaMask
 OUTLINE_COLOR = (255, 255, 255, 255)
 # Each potion takes exactly this many ingredients.
 CAULDRON_CAPACITY = 2
-POTION_IMAGE_PATH = CUSTOM_ROOT / "potion_placeholder.png"
 
 
 def load_outline_image(path: Path, frame_width: int) -> pico2d.Image:
@@ -101,20 +101,12 @@ class Interactable:
 
 
 class IngredientSource(Interactable):
-    """Gives one ingredient; the held ingredient can also be put back here.
+    """Gives one ingredient; the held ingredient can also be put back here."""
 
-    The color stands in for the ingredient until it has its own sprite.
-    """
-
-    def __init__(
-        self,
-        ingredient: str,
-        decoration: Decoration,
-        color: tuple[int, int, int],
-    ) -> None:
+    def __init__(self, ingredient: str, decoration: Decoration) -> None:
         super().__init__(decoration)
         self.ingredient = ingredient
-        self.color = color
+        self.icon = pico2d.load_image(str(ingredient_icon_path(ingredient)))
 
     def can_use(self, held: "Carried | None") -> bool:
         return held is None or held is self
@@ -124,9 +116,7 @@ class IngredientSource(Interactable):
 
     def draw_above(self, camera: Camera, centerx: float, bottom: float) -> None:
         """Draw the ingredient as carried above someone's head."""
-        draw_ingredient_square(
-            camera, centerx - INGREDIENT_SIZE / 2, bottom, self.color
-        )
+        draw_icon(camera, self.icon, centerx, bottom)
 
 
 # Anything the player can hold.
@@ -134,12 +124,17 @@ Carried = IngredientSource | EmptyBottle | Potion
 
 
 class IngredientInput(Interactable):
-    """The cauldron: takes up to two ingredients, then fills a bottle."""
+    """The cauldron: takes up to two ingredients, then fills a bottle.
 
-    def __init__(self, decoration: Decoration) -> None:
-        super().__init__(decoration)
+    When the second ingredient goes in, the potion they make is decided and
+    the liquid changes to its color.
+    """
+
+    def __init__(self, cauldron) -> None:
+        super().__init__(cauldron)
+        self.cauldron = cauldron
         self.contents: list[IngredientSource] = []
-        self.potion_image = pico2d.load_image(str(POTION_IMAGE_PATH))
+        self.potion_sheet = pico2d.load_image(str(POTION_SHEET_PATH))
 
     @property
     def is_full(self) -> bool:
@@ -154,10 +149,13 @@ class IngredientInput(Interactable):
 
     def use(self, held: Carried | None) -> Carried | None:
         if isinstance(held, EmptyBottle):
-            potion = Potion(self.contents, self.potion_image)
+            potion = Potion(self.contents, self.cauldron.potion, self.potion_sheet)
             self.contents.clear()
+            self.cauldron.potion = None
             return potion
         self.contents.append(held)
+        if self.is_full:
+            self.cauldron.potion = brew([item.ingredient for item in self.contents])
         return None
 
 

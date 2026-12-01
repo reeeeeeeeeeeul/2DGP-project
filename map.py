@@ -15,6 +15,14 @@ from interactable import (
     Interactable,
 )
 from long_table import LongTable
+from recipes import (
+    BLUE_FLOWER,
+    GREEN_HERB,
+    PINK_FLOWER,
+    PURPLE_HERB,
+    RED_BERRY,
+    WHITE_MUSHROOM,
+)
 from rect import Rect
 
 
@@ -123,21 +131,21 @@ class WorkshopMap:
             Decoration("03_Furniture/Shops/barrel_flowers.png", 0, 94),
             Decoration("03_Furniture/Shops/barrel_apples.png", 0, 80),
             Decoration("03_Furniture/Shops/barrel_pears.png", 0, 66),
-            Decoration("03_Furniture/Shops/barrel_carrots.png", 0, 52),
+            Decoration("barrel_white.png", 0, 52, root=CUSTOM_ROOT),
         ]
-        red_flower_box = Decoration("04_Lights_Decor/Wall_Decor/flower_box_red.png", 36, 131)
+        pink_flower_box = Decoration("flower_box_pink.png", 36, 131, root=CUSTOM_ROOT)
         blue_flower_box = Decoration("04_Lights_Decor/Wall_Decor/flower_box_blue.png", 108, 131)
         # The fireplace stands where the cauldron used to be.
         fireplace = Decoration(
             "03_Furniture/Tavern_Inn/fireplace_stone_48x48_anim_6f.png", 56, 112, 6, 0.12
         )
         self.interactables: list[Interactable] = [
-            IngredientSource("violet", barrels[0], (143, 79, 168)),
-            IngredientSource("apple", barrels[1], (217, 74, 74)),
-            IngredientSource("pear", barrels[2], (79, 163, 79)),
-            IngredientSource("carrot", barrels[3], (232, 162, 58)),
-            IngredientSource("red_flower", red_flower_box, (232, 138, 194)),
-            IngredientSource("blue_flower", blue_flower_box, (47, 127, 196)),
+            IngredientSource(PURPLE_HERB, barrels[0]),
+            IngredientSource(RED_BERRY, barrels[1]),
+            IngredientSource(GREEN_HERB, barrels[2]),
+            IngredientSource(WHITE_MUSHROOM, barrels[3]),
+            IngredientSource(PINK_FLOWER, pink_flower_box),
+            IngredientSource(BLUE_FLOWER, blue_flower_box),
             Disposal(fireplace),
         ]
         self.cauldron_input = IngredientInput(self.cauldron)
@@ -146,7 +154,7 @@ class WorkshopMap:
         self.wall_decor = [
             Decoration("02_Walls_Doors/Extras/window_curtains_green_night.png", 36, 140),
             Decoration("02_Walls_Doors/Extras/window_curtains_green_night.png", 108, 140),
-            red_flower_box,
+            pink_flower_box,
             blue_flower_box,
         ]
         # Furniture against the walls; drawn behind characters.

@@ -1,0 +1,71 @@
+"""Which two ingredients make which potion, and how each potion looks."""
+
+from pathlib import Path
+
+from decoration import CUSTOM_ROOT
+
+
+# Ingredient names, used by the ingredient sources and the recipes below.
+PINK_FLOWER = "pink_flower"
+BLUE_FLOWER = "blue_flower"
+RED_BERRY = "red_berry"
+PURPLE_HERB = "purple_herb"
+GREEN_HERB = "green_herb"
+WHITE_MUSHROOM = "white_mushroom"
+
+
+def ingredient_icon_path(ingredient: str) -> Path:
+    return CUSTOM_ROOT / f"ingredient_{ingredient}.png"
+
+
+# Potion sprites, one 32x32 frame per potion in recipe order.
+POTION_SHEET_PATH = Path(__file__).parent / "potion.png"
+POTION_FRAME_SIZE = 32
+
+# Recipe i makes potion frame i; the order of the ingredients does not matter.
+RECIPES = [
+    {PINK_FLOWER, RED_BERRY},
+    {BLUE_FLOWER, GREEN_HERB},
+    {GREEN_HERB, WHITE_MUSHROOM},
+    {PURPLE_HERB, BLUE_FLOWER},
+    {BLUE_FLOWER, WHITE_MUSHROOM},
+    {PINK_FLOWER, PURPLE_HERB},
+    {PURPLE_HERB, WHITE_MUSHROOM},
+    {PINK_FLOWER, BLUE_FLOWER},
+]
+# Every other pair (including the same ingredient twice) makes the last potion.
+FAILED_POTION = len(RECIPES)
+
+# Light, middle, and dark liquid colors of each potion, taken from its sprite.
+# The dark shade is left out where the middle color darkened works well.
+LIQUID_COLORS = [
+    ((251, 131, 180), (244, 60, 112)),
+    ((123, 194, 214), (63, 177, 174)),
+    ((183, 240, 187), (116, 229, 130)),
+    ((165, 147, 250), (95, 110, 250)),
+    ((176, 206, 248), (103, 162, 252)),
+    ((232, 139, 224), (210, 83, 216)),
+    ((218, 184, 243), (186, 118, 242)),
+    ((204, 154, 227), (180, 107, 214)),
+    ((152, 151, 138), (96, 92, 58), (50, 48, 32)),
+]
+DARK_SHADE = 0.6
+
+
+def liquid_shades(potion: int) -> tuple[tuple[int, int, int], ...]:
+    """Return the light, middle, and dark liquid colors of a potion."""
+    colors = LIQUID_COLORS[potion]
+    if len(colors) == 3:
+        return colors
+    light, middle = colors
+    dark = tuple(round(channel * DARK_SHADE) for channel in middle)
+    return light, middle, dark
+
+
+def brew(ingredients: list[str]) -> int:
+    """Return the potion that the two ingredients make."""
+    pair = set(ingredients)
+    for potion, recipe in enumerate(RECIPES):
+        if len(ingredients) == 2 and pair == recipe:
+            return potion
+    return FAILED_POTION
