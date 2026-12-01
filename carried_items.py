@@ -5,7 +5,7 @@ import pico2d
 from camera import Camera
 from decoration import ART_PIXEL
 from rect import Rect
-from recipes import POTION_FRAME_SIZE
+from recipes import POTION_FRAME_SIZE, bow_path
 
 
 # Ingredient icons and potions are finer than the room's pixel art: one
@@ -42,6 +42,44 @@ class EmptyBottle:
         _draw_image_above(camera, self.image, centerx, bottom)
 
 
+# Where a ribbon bow sits on a potion: its bottom-left corner in potion
+# frame pixels from the frame's bottom-left (around the bottle's neck).
+BOW_POSITION = (10, 17)
+_bow_images: dict[str, pico2d.Image] = {}
+
+
+def bow_image(color: str) -> pico2d.Image:
+    if color not in _bow_images:
+        _bow_images[color] = pico2d.load_image(str(bow_path(color)))
+    return _bow_images[color]
+
+
+def draw_potion(
+    camera: Camera,
+    sheet: pico2d.Image,
+    potion: int,
+    ribbon: str | None,
+    centerx: float,
+    bottom: float,
+) -> None:
+    """Draw a potion (and its ribbon bow, if tied) at world coordinates."""
+    size = POTION_FRAME_SIZE * ICON_PIXEL
+    left = centerx - size / 2
+    sheet.clip_draw_to_origin(
+        potion * POTION_FRAME_SIZE, 0, POTION_FRAME_SIZE, POTION_FRAME_SIZE,
+        *camera.sprite_area(Rect(left, bottom, size, size)),
+    )
+    if ribbon is not None:
+        bow = bow_image(ribbon)
+        bow_x, bow_y = BOW_POSITION
+        bow.draw_to_origin(*camera.sprite_area(Rect(
+            left + bow_x * ICON_PIXEL,
+            bottom + bow_y * ICON_PIXEL,
+            bow.w * ICON_PIXEL,
+            bow.h * ICON_PIXEL,
+        )))
+
+
 class Potion:
     """A bottle filled from the cauldron; remembers what went into it."""
 
@@ -50,10 +88,8 @@ class Potion:
         # Index of the recipe (and of the frame in the potion sheet).
         self.potion = potion
         self.sheet = sheet
+        # Color of the ribbon tied around the neck in round 3, if any.
+        self.ribbon: str | None = None
 
     def draw_above(self, camera: Camera, centerx: float, bottom: float) -> None:
-        size = POTION_FRAME_SIZE * ICON_PIXEL
-        self.sheet.clip_draw_to_origin(
-            self.potion * POTION_FRAME_SIZE, 0, POTION_FRAME_SIZE, POTION_FRAME_SIZE,
-            *camera.sprite_area(Rect(centerx - size / 2, bottom, size, size)),
-        )
+        draw_potion(camera, self.sheet, self.potion, self.ribbon, centerx, bottom)

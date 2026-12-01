@@ -9,10 +9,10 @@ import pico2d
 from camera import Camera
 from character import PLAYER_SIZE
 from customer_skins import SKIN_SPECS, CustomerSkin
-from carried_items import ICON_PIXEL, Potion
+from carried_items import ICON_PIXEL, Potion, draw_potion
 from decoration import ART_PIXEL, CUSTOM_ROOT
 from patience_bubble import bubble_frame
-from recipes import POTION_FRAME_SIZE, POTION_SHEET_PATH, RECIPES
+from recipes import POTION_FRAME_SIZE, POTION_SHEET_PATH, RECIPES, RIBBON_COLORS
 from rect import Rect
 
 
@@ -32,7 +32,8 @@ BUBBLE_GAP = 2
 # the bubble clear of the counter bell); the emotes' tails are bottom-left.
 ORDER_BUBBLE_OFFSET_X = 37
 EMOTE_OFFSET_X = 6
-# Seconds a customer waits at the counter before leaving angry.
+# Seconds a customer waits at the counter before leaving angry (unless the
+# round gives a different time).
 PATIENCE = 20.0
 # In the last seconds the bubble turns a stronger red and shakes.
 URGENT_TIME = 5.0
@@ -56,6 +57,8 @@ class Customer:
         self,
         map_rect: Rect,
         previous_order: int | None = None,
+        patience: float = PATIENCE,
+        wants_ribbon: bool = False,
     ) -> None:
         self.skin = CustomerSkin(random.choice(SKIN_SPECS))
         self._animation = self.skin.walk_left
@@ -78,7 +81,10 @@ class Customer:
         self.order = random.choice(
             [potion for potion in range(len(RECIPES)) if potion != previous_order]
         )
-        self.time_left = PATIENCE
+        self.patience = patience
+        self.time_left = patience
+        # In round 3 the potion must also come tied with this ribbon color.
+        self.ribbon = random.choice(RIBBON_COLORS) if wants_ribbon else None
         self.potion_sheet = pico2d.load_image(str(POTION_SHEET_PATH))
         self.reaction_image = None
         self.is_arrived = False
@@ -120,7 +126,11 @@ class Customer:
     def receive(self, item) -> None:
         """Take a potion, react to it, and start walking out to the left."""
         self.received = item
-        self.is_satisfied = isinstance(item, Potion) and item.potion == self.order
+        self.is_satisfied = (
+            isinstance(item, Potion)
+            and item.potion == self.order
+            and (self.ribbon is None or item.ribbon == self.ribbon)
+        )
         self.is_delighted = self.is_satisfied and self.time_left > URGENT_TIME
         if not self.is_satisfied:
             reaction = ANGRY_PATH
@@ -171,7 +181,7 @@ class Customer:
         The bubble fills with red clockwise as the waiting time is used up.
         """
         image = bubble_frame(
-            ORDER_BUBBLE_PATH, 1.0 - self.time_left / PATIENCE, self.is_urgent
+            ORDER_BUBBLE_PATH, 1.0 - self.time_left / self.patience, self.is_urgent
         )
         shake = 0.0
         if self.is_urgent:
@@ -181,14 +191,13 @@ class Customer:
         bubble = self._draw_bubble(camera, image, ORDER_BUBBLE_OFFSET_X, shake)
         size = POTION_FRAME_SIZE * ICON_PIXEL
         center_x, center_y = ORDER_POTION_CENTER
-        self.potion_sheet.clip_draw_to_origin(
-            self.order * POTION_FRAME_SIZE, 0, POTION_FRAME_SIZE, POTION_FRAME_SIZE,
-            *camera.sprite_area(Rect(
-                bubble.left + center_x * ART_PIXEL - size / 2,
-                bubble.bottom + center_y * ART_PIXEL - size / 2,
-                size,
-                size,
-            )),
+        draw_potion(
+            camera,
+            self.potion_sheet,
+            self.order,
+            self.ribbon,
+            bubble.left + center_x * ART_PIXEL,
+            bubble.bottom + center_y * ART_PIXEL - size / 2,
         )
 
     def _move_to_waypoint(self, delta_time: float) -> None:

@@ -63,6 +63,9 @@ class Interactable:
     the table) can act as one object.
     """
 
+    # Extra reach (world units) for objects that are hard to get close to.
+    reach_bonus = 0
+
     def __init__(self, *decorations: Decoration) -> None:
         self.decorations = list(decorations)
         self._outline_images = {
@@ -174,6 +177,27 @@ class BottleSource(Interactable):
     def use(self, held: Carried | None) -> Carried | None:
         del held
         return self.bottle
+
+
+class RibbonStation(Interactable):
+    """The ribbons on the table (round 3): tie one around a finished potion.
+
+    Using it does not change what is held; the game opens a color picker and
+    ties the chosen ribbon around the held potion.
+    """
+
+    # The ribbons are thin strips set back on the table; let them be used
+    # from beside the table, not only from right below them.
+    reach_bonus = 14
+
+    def __init__(self, ribbons: list[Decoration]) -> None:
+        super().__init__(*ribbons)
+
+    def can_use(self, held: Carried | None) -> bool:
+        return isinstance(held, Potion)
+
+    def use(self, held: Carried | None) -> Carried | None:
+        return held
 
 
 class DeliveryBell(Interactable):

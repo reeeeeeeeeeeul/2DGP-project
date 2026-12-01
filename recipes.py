@@ -18,6 +18,19 @@ def ingredient_icon_path(ingredient: str) -> Path:
     return CUSTOM_ROOT / f"ingredient_{ingredient}.png"
 
 
+# Ribbon colors for wrapping potions (round 3), in the order they lie on
+# the table, with the names shown to the player.
+RIBBON_COLORS = ("red", "yellow", "green", "blue", "purple", "pink")
+RIBBON_NAMES = {
+    "red": "빨강", "yellow": "노랑", "green": "초록",
+    "blue": "파랑", "purple": "보라", "pink": "분홍",
+}
+
+
+def bow_path(color: str) -> Path:
+    return CUSTOM_ROOT / f"bow_{color}.png"
+
+
 # Potion sprites, one 32x32 frame per potion in recipe order.
 POTION_SHEET_PATH = Path(__file__).parent / "potion.png"
 POTION_FRAME_SIZE = 32

@@ -4,7 +4,9 @@ from pathlib import Path
 
 import pico2d
 
+from carried_items import Potion, bow_image
 from game_world import CUSTOMERS_PER_ROUND, MAX_LIVES, GameWorld
+from recipes import RIBBON_COLORS, RIBBON_NAMES
 from settings import VOLUME_STEPS, Settings
 from ui import (
     CONFIRM_KEYS,
@@ -18,6 +20,7 @@ from ui import (
     Box,
     Button,
     ButtonMenu,
+    NineSlice,
     Slider,
     UiStyle,
     fill_rect,
@@ -39,6 +42,13 @@ HEART_SPACING = 3
 # A heart that was just lost blinks for this long.
 HEART_BLINK_TIME = 1.0
 HEART_BLINK_PERIOD = 0.15
+FINAL_ROUND = 3
+# Shortcut keys that jump straight to a round (number row and keypad).
+ROUND_KEYS = {
+    pico2d.SDLK_1: 1, pico2d.SDLK_KP_1: 1,
+    pico2d.SDLK_2: 2, pico2d.SDLK_KP_2: 2,
+    pico2d.SDLK_3: 3, pico2d.SDLK_KP_3: 3,
+}
 COUNTER_SPACING = 3  # UI pixels between the counters on the right.
 # The round title shows for this many seconds, fading in and out.
 ROUND_TITLE_TIME = 2.5
@@ -137,17 +147,36 @@ def draw_cover(image: pico2d.Image, width: int, height: int) -> None:
 class GameScene(Scene):
     def __init__(self, app) -> None:
         super().__init__(app)
-        self.world = GameWorld(app.width, app.height)
+        # Delighted customers of each finished round, shown at the very end.
+        self.round_results: list[int] = []
+        self._start_round(1)
+
+    def _start_round(self, round_number: int) -> None:
+        """Begin a round with a fresh shop: full lives, no delighted customers."""
+        previous = getattr(self, "world", None)
+        self.round = round_number
+        self.world = GameWorld(self.app.width, self.app.height, round_number)
+        if previous is not None:
+            # Keep walking if a direction key is still held down.
+            self.world.character._pressed_keys = list(previous.character._pressed_keys)
         self._shown_lives = self.world.lives
         self._blink_timer = 0.0
-        self.round = 1
         self._round_title_timer = ROUND_TITLE_TIME
 
     def handle_event(self, event: pico2d.Event) -> None:
         if is_key(event, pico2d.SDLK_ESCAPE):
             self.app.push(PauseScene(self.app))
             return
+        if event.type == pico2d.SDL_KEYDOWN and event.key in ROUND_KEYS:
+            self._jump_to_round(ROUND_KEYS[event.key])
+            return
         self.world.handle_event(event)
+
+    def _jump_to_round(self, round_number: int) -> None:
+        """Restart at a round. Rounds skipped over count as 0 delighted."""
+        kept = self.round_results[: round_number - 1]
+        self.round_results = kept + [0] * (round_number - 1 - len(kept))
+        self._start_round(round_number)
 
     def handle_background_event(self, event: pico2d.Event) -> None:
         # Keys released while a menu is open must still stop the walk.
@@ -161,12 +190,26 @@ class GameScene(Scene):
         self._shown_lives = self.world.lives
         self._blink_timer = max(self._blink_timer - delta_time, 0.0)
         self._round_title_timer = max(self._round_title_timer - delta_time, 0.0)
+        if self.world.wants_ribbon_picker:
+            self.world.wants_ribbon_picker = False
+            self.app.push(RibbonPickerScene(self.app, self))
         if self.world.is_game_over:
-            self.app.push(ResultScene(self.app, "게임 오버", "화난 손님이 너무 많았어요..."))
+            self.app.push(ResultScene(self.app, "게임 오버", ["화난 손님이 너무 많았어요..."]))
         elif self.world.is_round_clear:
-            self.app.push(ResultScene(
-                self.app, "라운드 클리어!", f"손님 {CUSTOMERS_PER_ROUND}명을 모두 맞이했어요!"
-            ))
+            self.round_results.append(self.world.delighted_count)
+            if self.round < FINAL_ROUND:
+                self._start_round(self.round + 1)
+            else:
+                self.app.push(ResultScene(self.app, "모든 라운드 클리어!", self._result_lines()))
+
+    def _result_lines(self) -> list[str]:
+        lines = [
+            f"{number}라운드   대만족 {count} / {CUSTOMERS_PER_ROUND}명"
+            for number, count in enumerate(self.round_results, start=1)
+        ]
+        total = sum(self.round_results)
+        lines.append(f"합계   대만족 {total} / {CUSTOMERS_PER_ROUND * len(self.round_results)}명")
+        return lines
 
     def draw(self) -> None:
         self.world.draw()
@@ -237,9 +280,18 @@ class GameScene(Scene):
 class MenuPanel:
     """A cream panel in the middle of the screen with a title on top."""
 
-    def __init__(self, style: UiStyle, width: float, height: float, title: str) -> None:
+    def __init__(
+        self,
+        style: UiStyle,
+        width: float,
+        height: float,
+        title: str,
+        dim_alpha: int = 150,
+    ) -> None:
         self.style = style
         self.title = title
+        # How much the screen behind is darkened.
+        self.dim_alpha = dim_alpha
         self.box = Box(
             (style.canvas_width - width) / 2,
             (style.canvas_height - height) / 2,
@@ -253,7 +305,7 @@ class MenuPanel:
 
     def draw(self) -> None:
         style = self.style
-        fill_rect(Box(0, 0, style.canvas_width, style.canvas_height), DIM_COLOR, 150)
+        fill_rect(Box(0, 0, style.canvas_width, style.canvas_height), DIM_COLOR, self.dim_alpha)
         style.panel.draw(self.box, style.scale)
         title_size = style.px(11)
         width = style.text.width(self.title, title_size) + style.px(40)
@@ -291,24 +343,138 @@ class PauseScene(Scene):
         self.menu.draw(self.app.style)
 
 
+class RibbonPickerScene(Scene):
+    """Pick a ribbon color for the held potion by clicking it.
+
+    The shop keeps running behind it, so customers keep waiting (and the
+    clock keeps ticking) while the player chooses.
+    """
+
+    is_overlay = True
+    SLOT_SIZE = 26  # UI pixels.
+    SLOT_GAP = 5
+    BOW_SCALE = 2  # Bows are drawn at twice the UI scale.
+
+    def __init__(self, app, game: "GameScene") -> None:
+        super().__init__(app)
+        self.game = game
+        self.world = game.world
+        # Stop walking; movement keys go to the picker while it is open.
+        self.world.character._pressed_keys.clear()
+        style = app.style
+        slot, gap = style.px(self.SLOT_SIZE), style.px(self.SLOT_GAP)
+        row_width = slot * len(RIBBON_COLORS) + gap * (len(RIBBON_COLORS) - 1)
+        # Only lightly dimmed: the waiting customer's order should stay visible.
+        self.panel = MenuPanel(
+            style, row_width + style.px(24), style.px(70), "리본 고르기", dim_alpha=60
+        )
+        # At the top of the screen, so the order bubble at the counter stays
+        # in view below it.
+        self.panel.box.y = app.height - self.panel.box.h - style.px(14)
+        left = self.panel.box.centerx - row_width / 2
+        slot_y = self.panel.box.y + style.px(28)
+        self.slots = [
+            Box(left + index * (slot + gap), slot_y, slot, slot)
+            for index in range(len(RIBBON_COLORS))
+        ]
+        self.selected = -1
+        self._pressed = -1
+
+    def _slot_at(self, event: pico2d.Event) -> int:
+        x, y = mouse_position(event)
+        for index, box in enumerate(self.slots):
+            if box.contains(x, y):
+                return index
+        return -1
+
+    def _choose(self, index: int) -> None:
+        self.world.tie_ribbon(RIBBON_COLORS[index])
+        self.app.pop()
+
+    def handle_event(self, event: pico2d.Event) -> None:
+        if is_key(event, pico2d.SDLK_ESCAPE) or (
+            event.type == pico2d.SDL_MOUSEBUTTONDOWN and event.button == pico2d.SDL_BUTTON_RIGHT
+        ):
+            self.app.pop()
+        elif event.type == pico2d.SDL_MOUSEMOTION:
+            self.selected = self._slot_at(event)
+        elif event.type == pico2d.SDL_MOUSEBUTTONDOWN and event.button == pico2d.SDL_BUTTON_LEFT:
+            self._pressed = self._slot_at(event)
+        elif event.type == pico2d.SDL_MOUSEBUTTONUP and event.button == pico2d.SDL_BUTTON_LEFT:
+            index = self._slot_at(event)
+            if index != -1 and index == self._pressed:
+                self._choose(index)
+            self._pressed = -1
+        elif is_key(event, *LEFT_KEYS, *RIGHT_KEYS):
+            step = -1 if event.key in LEFT_KEYS else 1
+            start = 0 if self.selected == -1 and step == 1 else self.selected
+            self.selected = (start + step) % len(RIBBON_COLORS)
+        elif is_key(event, *CONFIRM_KEYS) and self.selected != -1:
+            self._choose(self.selected)
+
+    def update(self, delta_time: float) -> None:
+        self.game.update(delta_time)
+        # Close if the round changed or the potion is gone (e.g. game over).
+        if self.app.scenes[-1] is self and (
+            self.game.world is not self.world
+            or not isinstance(self.world.held_item, Potion)
+        ):
+            self.app.pop()
+
+    def draw(self) -> None:
+        style = self.app.style
+        self.panel.draw()
+        s = style.scale
+        for index, (color, box) in enumerate(zip(RIBBON_COLORS, self.slots)):
+            if index == self._pressed:
+                state = "pressed"
+            elif index == self.selected:
+                state = "hover"
+            else:
+                state = "idle"
+            NineSlice(style.button_images[state], 8, 8, 8, 8).draw(box, s)
+            top_gap, shadow = style.button_gaps[state]
+            face_center = (box.y + (shadow + 1) * s + box.y + box.h - (top_gap + 1) * s) / 2
+            bow = bow_image(color)
+            bs = s * self.BOW_SCALE
+            bow.draw_to_origin(
+                round(box.centerx - bow.w * bs / 2), round(face_center - bow.h * bs / 2),
+                bow.w * bs, bow.h * bs,
+            )
+            style.text.draw(
+                RIBBON_NAMES[color], box.centerx, box.y - style.px(7),
+                style.small_font_size, TEXT_DARK if index == self.selected else TEXT_MUTED,
+            )
+        style.text.draw(
+            "클릭해서 고르기   ·   ESC 취소",
+            self.panel.box.centerx, self.panel.box.y + style.px(7),
+            style.small_font_size, TEXT_MUTED,
+        )
+
+
 class ResultScene(Scene):
     """Shown when the round ends (cleared or lost); the game behind it freezes."""
 
     is_overlay = True
 
-    def __init__(self, app, title: str, message: str) -> None:
+    def __init__(self, app, title: str, lines: list[str]) -> None:
         super().__init__(app)
-        self.message = message
+        self.lines = lines
         style = app.style
+        line_height = style.px(12) if len(lines) > 1 else style.px(10)
         width, height = style.px(88), style.px(22)
         self.menu = ButtonMenu([
             Button("다시 시작", lambda: app.change(GameScene(app)), width, height),
             Button("타이틀로", lambda: app.change(TitleScene(app)), width, height),
             Button("게임 종료", app.quit, width, height),
         ])
-        self.panel = MenuPanel(style, style.px(128), style.px(124), title)
+        # The panel grows with the number of lines above the buttons.
+        extra = line_height * (len(lines) - 1)
+        self.panel = MenuPanel(style, style.px(140), style.px(124) + extra, title)
+        self.line_height = line_height
         self.message_y = self.panel.title_y - style.px(19)
-        self.menu.layout(self.panel.box.centerx, self.message_y - style.px(9), style.px(5))
+        last_line_y = self.message_y - extra
+        self.menu.layout(self.panel.box.centerx, last_line_y - style.px(9), style.px(5))
 
     def handle_event(self, event: pico2d.Event) -> None:
         self.menu.handle_event(event)
@@ -319,13 +485,19 @@ class ResultScene(Scene):
     def draw(self) -> None:
         style = self.app.style
         self.panel.draw()
-        style.text.draw(
-            self.message,
-            self.panel.box.centerx,
-            self.message_y,
-            style.small_font_size,
-            TEXT_MUTED,
-        )
+        y = self.message_y
+        for index, line in enumerate(self.lines):
+            # With several lines (round results), the last one is the total.
+            is_total = len(self.lines) > 1 and index == len(self.lines) - 1
+            style.text.draw(
+                line,
+                self.panel.box.centerx,
+                y,
+                style.px(10) if is_total else style.font_size if len(self.lines) > 1
+                else style.small_font_size,
+                TEXT_DARK if len(self.lines) > 1 else TEXT_MUTED,
+            )
+            y -= self.line_height
         self.menu.draw(style)
 
 

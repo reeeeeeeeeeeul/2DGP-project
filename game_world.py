@@ -6,11 +6,11 @@ import pico2d
 
 from camera import Camera
 from character import Character
-from customer import Customer
+from customer import PATIENCE, Customer
 from decoration import ART_PIXEL
-from carried_items import ICON_PIXEL, draw_icon
+from carried_items import ICON_PIXEL, Potion, draw_icon
 from interactable import Carried, IngredientSource, Interactable
-from map import PLAYER_START, WorkshopMap
+from map import PLAYER_START, RIBBON_ROUND, WorkshopMap
 from rect import Rect
 
 
@@ -26,6 +26,8 @@ CUSTOMERS_PER_ROUND = 10
 # Seconds between losing the last life and the game over screen, so the
 # player sees the last customer storm out.
 GAME_OVER_DELAY = 1.5
+# Seconds each customer waits, by round (rounds not listed use the default).
+ROUND_PATIENCE = {3: 25.0}
 
 
 def _distance_to_rect(x: float, y: float, rect: Rect) -> float:
@@ -38,10 +40,15 @@ def _distance_to_rect(x: float, y: float, rect: Rect) -> float:
 class GameWorld:
     """Owns the map and characters and coordinates their updates."""
 
-    def __init__(self, canvas_width: int, canvas_height: int) -> None:
+    def __init__(self, canvas_width: int, canvas_height: int, round_number: int = 1) -> None:
         self.canvas_width = canvas_width
         self.canvas_height = canvas_height
-        self.workshop_map = WorkshopMap()
+        self.workshop_map = WorkshopMap(round_number)
+        self.patience = ROUND_PATIENCE.get(round_number, PATIENCE)
+        self.wants_ribbon = round_number >= RIBBON_ROUND
+        # Set when the player uses the ribbons; the scene opens the color
+        # picker and clears it.
+        self.wants_ribbon_picker = False
         self.camera = Camera(
             self.workshop_map.view_rect,
             canvas_width,
@@ -52,7 +59,7 @@ class GameWorld:
         self.character.rect.left, self.character.rect.bottom = PLAYER_START
         # The customer at the counter or walking to it; None once the round's
         # customers have all come.
-        self.customer: Customer | None = Customer(self.workshop_map.rect)
+        self.customer: Customer | None = self._new_customer()
         self.workshop_map.bell.customer = self.customer
         # Customers still to be served this round, counting the one in line.
         # Each one counts down when they leave, happy or not.
@@ -74,8 +81,25 @@ class GameWorld:
 
     def _interact(self) -> None:
         """Use the focused object, e.g. take, put back, or burn an ingredient."""
-        if self.focused is not None:
-            self.held_item = self.focused.use(self.held_item)
+        if self.focused is None:
+            return
+        if self.focused is self.workshop_map.ribbon_station:
+            self.wants_ribbon_picker = True
+            return
+        self.held_item = self.focused.use(self.held_item)
+
+    def tie_ribbon(self, color: str) -> None:
+        """Tie a ribbon of the chosen color around the held potion."""
+        if isinstance(self.held_item, Potion):
+            self.held_item.ribbon = color
+
+    def _new_customer(self, previous_order: int | None = None) -> Customer:
+        return Customer(
+            self.workshop_map.rect,
+            previous_order=previous_order,
+            patience=self.patience,
+            wants_ribbon=self.wants_ribbon,
+        )
 
     def _find_focus(self) -> Interactable | None:
         """Return the object the player would use with E, if any.
@@ -89,7 +113,7 @@ class GameWorld:
         nearest_distance = math.inf
         for item in self.workshop_map.interactables:
             if _distance_to_rect(player.centerx, player.centery, item.rect) > (
-                INTERACTION_REACH
+                INTERACTION_REACH + item.reach_bonus
             ):
                 continue
             distance = math.hypot(
@@ -154,10 +178,7 @@ class GameWorld:
         self.leaving_customers.append(served)
         self.customer = None
         if self.customers_left > 0:
-            self.customer = Customer(
-                self.workshop_map.rect,
-                previous_order=served.order,
-            )
+            self.customer = self._new_customer(previous_order=served.order)
         self.workshop_map.bell.customer = self.customer
 
     def draw(self) -> None:

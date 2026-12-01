@@ -13,7 +13,9 @@ from interactable import (
     IngredientInput,
     IngredientSource,
     Interactable,
+    RibbonStation,
 )
+from floor_clutter import FloorClutter
 from long_table import LongTable
 from recipes import (
     BLUE_FLOWER,
@@ -21,12 +23,15 @@ from recipes import (
     PINK_FLOWER,
     PURPLE_HERB,
     RED_BERRY,
+    RIBBON_COLORS,
     WHITE_MUSHROOM,
 )
 from rect import Rect
 
 
 TILE = 16  # Art pixels per tile.
+# The first round in which potions must be tied with a ribbon.
+RIBBON_ROUND = 3
 MAP_TILES = 10
 MAP_WIDTH = MAP_TILES * TILE * ART_PIXEL
 MAP_HEIGHT = MAP_TILES * TILE * ART_PIXEL
@@ -97,7 +102,7 @@ def _floor_variant(column: int, row: int) -> int:
 class WorkshopMap:
     """A cozy log cabin workshop with a fireplace, a cauldron, and a counter."""
 
-    def __init__(self) -> None:
+    def __init__(self, round_number: int = 1) -> None:
         self.rect = Rect(0, 0, MAP_WIDTH, MAP_HEIGHT)
         border = BORDER_TILES * TILE_SIZE
         self.view_rect = Rect(
@@ -172,13 +177,16 @@ class WorkshopMap:
             Decoration("bottle_round_empty.png", 140, 88, root=CUSTOM_ROOT),
         ]
         self.interactables.append(BottleSource(bottles, self.cauldron_input))
-        self.table_items = list(bottles)
-        self.table_items.extend(
+        ribbons = [
             Decoration(f"ribbon_{color}.png", 139, 67 - index * 3, root=CUSTOM_ROOT)
-            for index, color in enumerate(
-                ("red", "yellow", "green", "blue", "purple", "pink")
-            )
-        )
+            for index, color in enumerate(RIBBON_COLORS)
+        ]
+        self.table_items = [*bottles, *ribbons]
+        # From round 3, finished potions are tied with a ribbon at the table.
+        self.ribbon_station = None
+        if round_number >= RIBBON_ROUND:
+            self.ribbon_station = RibbonStation(ribbons)
+            self.interactables.append(self.ribbon_station)
         self.counter = [
             Decoration(f"{COUNTER_ROOT}{piece}.png", column * TILE, COUNTER_Y)
             for column, piece in enumerate(COUNTER_PIECES)
@@ -212,12 +220,16 @@ class WorkshopMap:
         self.collision_rects.extend(
             self._blocking_rect(item.rect) for item in self.furniture
         )
+        # From round 2, books and odds and ends lie about on the floor.
+        self.clutter = _floor_clutter(round_number)
+        self.collision_rects.extend(pile.collision_rect for pile in self.clutter)
 
         self._animated = [
             self.cauldron,
             *self.wall_decor,
             *self.furniture,
             *self.counter_decor,
+            *self.clutter,
         ]
 
     def update(self, delta_time: float) -> None:
@@ -248,7 +260,7 @@ class WorkshopMap:
             self._draw_item(camera, item, focused)
         # Higher items stand further back, so draw them first.
         for item in sorted(
-            [*self.furniture, self.cauldron, *actors],
+            [*self.furniture, *self.clutter, self.cauldron, *actors],
             key=lambda item: -item.rect.bottom,
         ):
             self._draw_item(camera, item, focused)
@@ -364,3 +376,48 @@ class WorkshopMap:
                     )
                 ),
             )
+
+
+# Floor clutter is drawn at three quarters of the room's pixel size.
+CLUTTER_PIXEL = ART_PIXEL * 0.75
+
+
+BOOK_PILE = "03_Furniture/Workshops/book_pile.png"
+CRATE = "03_Furniture/Cellar_Storage/crate.png"
+SUCCULENT = "03_Furniture/Living_Room/plant_succulent.png"
+FERN = "03_Furniture/Living_Room/plant_fern.png"
+STOOL = "03_Furniture/Living_Room/stool_walnut.png"
+CHEST = "03_Furniture/Bedroom/chest_oak_closed.png"
+OPEN_BOOK = "07_Items/books/book_open.png"
+# Things left on the floor in each round, as (image, x, y) in art pixels.
+CLUTTER_LAYOUTS = {
+    2: [
+        (BOOK_PILE, 30, 92),    # in front of the barrels
+        (CRATE, 38, 60),
+        (SUCCULENT, 50, 104),   # below the pink flowers
+        (OPEN_BOOK, 120, 50),   # in front of the bottle table
+        (STOOL, 44, 30),        # on the way to the bell
+        (CHEST, 104, 32),
+    ],
+    3: [
+        (BOOK_PILE, 24, 56),    # below the barrels
+        (CHEST, 52, 74),        # left of the cauldron
+        (FERN, 36, 98),         # straight below the pink flowers
+        (CRATE, 108, 64),       # right of the cauldron
+        (STOOL, 122, 98),       # in front of the bottles
+        (OPEN_BOOK, 38, 34),    # on the way to the bell
+        (SUCCULENT, 102, 36),
+    ],
+}
+
+
+def _floor_clutter(round_number: int) -> list[FloorClutter]:
+    """Small things scattered over the floor, each one a little obstacle."""
+    # The items shrink about their middle, so shift them by the width lost.
+    keep = CLUTTER_PIXEL / ART_PIXEL
+    piles = []
+    for path, x, y in CLUTTER_LAYOUTS.get(round_number, []):
+        item = Decoration(path, x, y, pixel=CLUTTER_PIXEL)
+        item.rect.left += item.frame_width * ART_PIXEL * (1 - keep) / 2
+        piles.append(FloorClutter([item]))
+    return piles

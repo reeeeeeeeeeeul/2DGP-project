@@ -31,7 +31,9 @@ class Decoration:
         frame_duration: float = 0.15,
         start_frame: int = 0,
         root: Path = INTERIOR_ROOT,
+        pixel: float = ART_PIXEL,
     ) -> None:
+        """pixel is the world size of one image pixel; smaller shrinks it."""
         self.path = root / relative_path
         self.image = pico2d.load_image(str(self.path))
         self.frame_count = frame_count
@@ -42,8 +44,8 @@ class Decoration:
         self.rect = Rect(
             x * ART_PIXEL,
             y * ART_PIXEL,
-            self.frame_width * ART_PIXEL,
-            self.image.h * ART_PIXEL,
+            self.frame_width * pixel,
+            self.image.h * pixel,
         )
 
     def update(self, delta_time: float) -> None:
