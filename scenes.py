@@ -654,7 +654,7 @@ class SettingsScene(Scene):
                 )
 
         style.text.draw(
-            "이동 WASD   ·   상호작용 E   ·   일시정지 ESC",
+            "이동 WASD/방향키   ·   상호작용 E/Enter   ·   일시정지 ESC",
             self.panel.box.centerx,
             self.back.box.y + self.back.box.h + style.px(9),
             style.small_font_size,

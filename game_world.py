@@ -22,6 +22,8 @@ INGREDIENT_SPACING = 2
 HELD_ITEM_GAP = 4
 CAULDRON_CONTENTS_GAP = 2
 MAX_LIVES = 3
+# E, Enter, or the keypad Enter uses the object in focus.
+INTERACT_KEYS = (pico2d.SDLK_e, pico2d.SDLK_RETURN, pico2d.SDLK_KP_ENTER)
 CUSTOMERS_PER_ROUND = 10
 # Seconds between losing the last life and the game over screen, so the
 # player sees the last customer storm out.
@@ -76,7 +78,7 @@ class GameWorld:
 
     def handle_event(self, event: pico2d.Event) -> None:
         self.character.handle_event(event)
-        if event.type == pico2d.SDL_KEYDOWN and event.key == pico2d.SDLK_e:
+        if event.type == pico2d.SDL_KEYDOWN and event.key in INTERACT_KEYS:
             self._interact()
 
     def _interact(self) -> None:

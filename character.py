@@ -22,6 +22,10 @@ MOVEMENT_KEYS = {
     pico2d.SDLK_a: (-1, 0),
     pico2d.SDLK_s: (0, -1),
     pico2d.SDLK_d: (1, 0),
+    pico2d.SDLK_UP: (0, 1),
+    pico2d.SDLK_LEFT: (-1, 0),
+    pico2d.SDLK_DOWN: (0, -1),
+    pico2d.SDLK_RIGHT: (1, 0),
 }
 
 
