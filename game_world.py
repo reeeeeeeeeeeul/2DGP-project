@@ -46,6 +46,9 @@ class GameWorld:
         self.character = Character(self.workshop_map.rect)
         self.character.rect.left, self.character.rect.bottom = PLAYER_START
         self.customer = Customer(self.workshop_map.rect, self.camera.scale)
+        self.workshop_map.bell.customer = self.customer
+        # Customers who got their order and are walking out.
+        self.leaving_customers: list[Customer] = []
         self.held_item: Carried | None = None
         self.focused: Interactable | None = None
 
@@ -91,12 +94,28 @@ class GameWorld:
             self.workshop_map.rect,
             self.workshop_map.collision_rects,
         )
-        self.customer.update(
-            delta_time,
-            self.workshop_map.rect,
-            self.workshop_map.collision_rects,
-        )
+        for customer in [self.customer, *self.leaving_customers]:
+            customer.update(
+                delta_time,
+                self.workshop_map.rect,
+                self.workshop_map.collision_rects,
+            )
+        if self.customer.is_leaving:
+            self._next_customer()
+        self.leaving_customers = [
+            customer for customer in self.leaving_customers if not customer.is_gone
+        ]
         self.focused = self._find_focus()
+
+    def _next_customer(self) -> None:
+        """Send the served customer out and let a new one in from the right."""
+        self.leaving_customers.append(self.customer)
+        self.customer = Customer(
+            self.workshop_map.rect,
+            self.camera.scale,
+            previous_order=self.customer.order,
+        )
+        self.workshop_map.bell.customer = self.customer
 
     def draw(self) -> None:
         pico2d.clear_canvas()
@@ -109,8 +128,10 @@ class GameWorld:
             filled=True,
         )
         self.workshop_map.draw(self.camera, [self.character], self.focused)
-        self.workshop_map.draw_foreground(self.camera)
-        self.customer.draw(self.camera)
+        self.workshop_map.draw_foreground(self.camera, self.focused)
+        for customer in [*self.leaving_customers, self.customer]:
+            customer.draw(self.camera)
+        self.workshop_map.draw_border(self.camera)
         self._draw_cauldron_contents()
         if self.held_item is not None:
             self.held_item.draw_above(

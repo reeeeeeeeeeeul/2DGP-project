@@ -57,17 +57,26 @@ def load_outline_image(path: Path, frame_width: int) -> pico2d.Image:
 
 
 class Interactable:
-    """A decoration the player can use; it shows a white outline in focus."""
+    """Decorations the player uses as one object; all are outlined in focus.
 
-    def __init__(self, decoration: Decoration) -> None:
-        self.decoration = decoration
-        self.outline_image = load_outline_image(
-            decoration.path, decoration.frame_width
-        )
+    Most objects are a single decoration, but a group (such as the bottles on
+    the table) can act as one object.
+    """
 
-    @property
-    def rect(self) -> Rect:
-        return self.decoration.rect
+    def __init__(self, *decorations: Decoration) -> None:
+        self.decorations = list(decorations)
+        self._outline_images = {
+            id(decoration): load_outline_image(
+                decoration.path, decoration.frame_width
+            )
+            for decoration in self.decorations
+        }
+        left = min(decoration.rect.left for decoration in self.decorations)
+        bottom = min(decoration.rect.bottom for decoration in self.decorations)
+        right = max(decoration.rect.right for decoration in self.decorations)
+        top = max(decoration.rect.top for decoration in self.decorations)
+        # The area covering every decoration, used to measure reach.
+        self.rect = Rect(left, bottom, right - left, top - bottom)
 
     def can_use(self, held: "Carried | None") -> bool:
         raise NotImplementedError
@@ -76,9 +85,10 @@ class Interactable:
         """Use the object and return what the player holds afterwards."""
         raise NotImplementedError
 
-    def draw_outline(self, camera: Camera) -> None:
-        rect = self.decoration.rect
-        self.outline_image.draw_to_origin(
+    def draw_outline(self, camera: Camera, decoration: Decoration) -> None:
+        """Draw the white outline of one of this object's decorations."""
+        rect = decoration.rect
+        self._outline_images[id(decoration)].draw_to_origin(
             *camera.tile_area(
                 Rect(
                     rect.left - ART_PIXEL,
@@ -152,12 +162,13 @@ class IngredientInput(Interactable):
 
 
 class BottleSource(Interactable):
-    """An empty bottle on the table; it can be taken once the cauldron is full."""
+    """Empty bottles on the table; one can be taken once the cauldron is full."""
 
-    def __init__(self, decoration: Decoration, cauldron: IngredientInput) -> None:
-        super().__init__(decoration)
+    def __init__(self, bottles: list[Decoration], cauldron: IngredientInput) -> None:
+        super().__init__(*bottles)
         self.cauldron = cauldron
-        self.bottle = EmptyBottle(decoration.image)
+        # The bottle carried looks like the first bottle of the group.
+        self.bottle = EmptyBottle(bottles[0].image)
 
     def can_use(self, held: Carried | None) -> bool:
         return held is None and self.cauldron.is_full
@@ -165,6 +176,28 @@ class BottleSource(Interactable):
     def use(self, held: Carried | None) -> Carried | None:
         del held
         return self.bottle
+
+
+class DeliveryBell(Interactable):
+    """The counter bell: ringing it hands the held potion to the customer.
+
+    The game world keeps customer pointed at whoever is in line.
+    """
+
+    def __init__(self, decoration: Decoration) -> None:
+        super().__init__(decoration)
+        self.customer = None
+
+    def can_use(self, held: Carried | None) -> bool:
+        return (
+            isinstance(held, Potion)
+            and self.customer is not None
+            and self.customer.is_waiting
+        )
+
+    def use(self, held: Carried | None) -> Carried | None:
+        self.customer.receive(held)
+        return None
 
 
 class Disposal(Interactable):

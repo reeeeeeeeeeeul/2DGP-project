@@ -8,6 +8,7 @@ from character import PLAYER_SIZE
 from decoration import ART_PIXEL, CUSTOM_ROOT, INTERIOR_ROOT, Decoration
 from interactable import (
     BottleSource,
+    DeliveryBell,
     Disposal,
     IngredientInput,
     IngredientSource,
@@ -22,7 +23,10 @@ MAP_TILES = 10
 MAP_WIDTH = MAP_TILES * TILE * ART_PIXEL
 MAP_HEIGHT = MAP_TILES * TILE * ART_PIXEL
 TILE_SIZE = TILE * ART_PIXEL
-WALL_THICKNESS = TILE_SIZE
+# How far the rear wall's collision reaches down from the top of the map.
+# It goes a little past the wall's top tile so the player stops in front of
+# the wall instead of seeming to walk on it.
+WALL_THICKNESS = TILE_SIZE + 8
 # Wall tops frame the room on every side, outside the playable map.
 BORDER_TILES = 1
 
@@ -47,8 +51,9 @@ COUNTER_PIECES = (
     "plain_right",
 )
 COUNTER_Y = 8  # Art pixels; the counter is two tiles tall.
-# The bell piece sits off the tile grid so it is right beside the customer.
+# The bell sits off the tile grid so it is right beside the customer.
 COUNTER_BELL_X = 88
+COUNTER_TOP_Y = COUNTER_Y + TILE  # Where things on the counter stand.
 COUNTER_COLLISION_HEIGHT = TILE_SIZE
 # The cauldron stands in the middle of the room, in art pixels.
 CAULDRON_BOTTOM = 62
@@ -158,9 +163,7 @@ class WorkshopMap:
             Decoration("bottle_round_empty.png", 145, 101, root=CUSTOM_ROOT),
             Decoration("bottle_round_empty.png", 140, 88, root=CUSTOM_ROOT),
         ]
-        self.interactables.extend(
-            BottleSource(bottle, self.cauldron_input) for bottle in bottles
-        )
+        self.interactables.append(BottleSource(bottles, self.cauldron_input))
         self.table_items = list(bottles)
         self.table_items.extend(
             Decoration(f"ribbon_{color}.png", 139, 67 - index * 3, root=CUSTOM_ROOT)
@@ -172,11 +175,13 @@ class WorkshopMap:
             Decoration(f"{COUNTER_ROOT}{piece}.png", column * TILE, COUNTER_Y)
             for column, piece in enumerate(COUNTER_PIECES)
         ]
-        self.counter.append(
-            Decoration(f"{COUNTER_ROOT}bell.png", COUNTER_BELL_X, COUNTER_Y)
-        )
+        # Ringing the bell hands a finished potion to the waiting customer.
+        bell = Decoration("counter_bell.png", COUNTER_BELL_X, COUNTER_TOP_Y, root=CUSTOM_ROOT)
+        self.bell = DeliveryBell(bell)
+        self.interactables.append(self.bell)
         # Small things resting on the counter top.
         self.counter_decor = [
+            bell,
             Decoration("04_Lights_Decor/Lights/candles_triple_anim_6f.png", 16, 26, 6, 0.16),
             Decoration("06_NPCs_Pets/Pets/cat_black_strips/cat_black_sleep_4f.png", 112, 26, 4, 0.6),
         ]
@@ -245,15 +250,23 @@ class WorkshopMap:
     @staticmethod
     def _draw_item(camera: Camera, item, focused: Interactable | None) -> None:
         # The outline goes first so neighbors drawn later still overlap it.
-        if focused is not None and item is focused.decoration:
-            focused.draw_outline(camera)
+        if focused is not None and item in focused.decorations:
+            focused.draw_outline(camera, item)
         item.draw(camera)
 
-    def draw_foreground(self, camera: Camera) -> None:
+    def draw_foreground(
+        self,
+        camera: Camera,
+        focused: Interactable | None = None,
+    ) -> None:
+        """Draw the counter and what stands on it, in front of the room."""
         for piece in self.counter:
             piece.draw(camera)
         for item in self.counter_decor:
-            item.draw(camera)
+            self._draw_item(camera, item, focused)
+
+    def draw_border(self, camera: Camera) -> None:
+        """Draw the wall tops last; customers walk out behind them."""
         self._draw_border(camera)
 
     def _blocking_rect(self, rect: Rect) -> Rect:

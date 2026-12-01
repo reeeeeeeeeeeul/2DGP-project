@@ -39,28 +39,40 @@ SPEECH_INDICATORS_PATH = (
 
 
 class Customer:
-    """A customer who enters from the lower-right and walks to the center.
+    """A customer who walks in from the right, orders, and leaves to the left.
 
     Each customer looks like a randomly chosen cat. The rect is the spot the
     customer stands on; the sprite is drawn with its feet on the bottom edge,
-    centered horizontally.
+    centered horizontally. Customers enter and exit through the side walls.
     """
 
-    def __init__(self, map_rect: Rect, display_scale: float) -> None:
+    def __init__(
+        self,
+        map_rect: Rect,
+        display_scale: float,
+        previous_order: str | None = None,
+    ) -> None:
         self.skin = CustomerSkin(random.choice(SKIN_SPECS))
         self._animation = self.skin.walk_left
         self.rect = Rect(
-            map_rect.right - PLAYER_SIZE,
+            map_rect.right,
             map_rect.bottom,
             PLAYER_SIZE,
             PLAYER_SIZE,
         )
         self._path = [(map_rect.centerx - PLAYER_SIZE / 2, self.rect.bottom)]
         self._path_index = 0
+        self._exit_x = map_rect.left - PLAYER_SIZE
+        self.received = None
+        self.is_leaving = False
+        self.is_gone = False
         self.speech_image = pico2d.load_image(str(SPEECH_INDICATORS_PATH))
         self._speech_frame_index = 0
         self._speech_timer = 0.0
-        self.order = random.choice(ORDERS)
+        # A new customer never repeats the order of the one before.
+        self.order = random.choice(
+            [order for order in ORDERS if order != previous_order]
+        )
         self._font = pico2d.load_font(
             str(FONT_PATH),
             round(SPEECH_TEXT_SIZE * display_scale),
@@ -78,7 +90,9 @@ class Customer:
             self._move_to_waypoint(delta_time)
 
         is_moving = self._path_index < len(self._path)
-        if not is_moving:
+        if self.is_leaving:
+            self.is_gone = not is_moving
+        elif not is_moving:
             if not self.is_arrived:
                 self._animation = self.skin.waiting
                 self._animation.restart()
@@ -88,13 +102,27 @@ class Customer:
         self._animation.update(delta_time)
 
     @property
+    def is_waiting(self) -> bool:
+        """Whether the customer is at the counter waiting for the order."""
+        return self.is_arrived and not self.is_leaving
+
+    def receive(self, item) -> None:
+        """Take the finished order and start walking out to the left."""
+        self.received = item
+        self.is_leaving = True
+        self._path = [(self._exit_x, self.rect.bottom)]
+        self._path_index = 0
+        self._animation = self.skin.walk_left
+        self._animation.restart()
+
+    @property
     def head_top(self) -> float:
         """The world y of the top of the head in the current animation."""
         return self.rect.bottom + self._animation.head_height * ART_PIXEL
 
     def draw(self, camera: Camera) -> None:
         self._animation.draw(camera, self.rect.centerx, self.rect.bottom)
-        if self.is_arrived:
+        if self.is_waiting:
             self._draw_speech_indicator(camera)
 
     def _move_to_waypoint(self, delta_time: float) -> None:
