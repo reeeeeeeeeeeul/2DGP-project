@@ -5,8 +5,8 @@ from pathlib import Path
 import pico2d
 
 from carried_items import Potion, bow_image
-from game_world import CUSTOMERS_PER_ROUND, MAX_LIVES, GameWorld
-from recipes import RIBBON_COLORS, RIBBON_NAMES
+from game_world import CUSTOMERS_PER_ROUND, INTERACT_KEYS, MAX_LIVES, GameWorld
+from recipes import RIBBON_COLORS, RIBBON_NAMES, RIBBON_SHADES
 from settings import VOLUME_STEPS, Settings
 from ui import (
     CONFIRM_KEYS,
@@ -20,7 +20,6 @@ from ui import (
     Box,
     Button,
     ButtonMenu,
-    NineSlice,
     Slider,
     UiStyle,
     fill_rect,
@@ -35,6 +34,7 @@ TITLE_BACKGROUND_PATH = Path(__file__).parent / "alexas_fotos-background-image-8
 # The paw prints on the background run through the left and bottom.
 TITLE_COLUMN_X = 0.73
 DIM_COLOR = (30, 18, 10)
+OUTLINE_COLOR = (43, 30, 47)
 # Hearts in the top-left corner: drawn at twice the UI scale.
 HEART_SCALE = 2
 HEART_MARGIN = 8  # UI pixels from the screen edges.
@@ -344,112 +344,119 @@ class PauseScene(Scene):
 
 
 class RibbonPickerScene(Scene):
-    """Pick a ribbon color for the held potion by clicking it.
+    """A timing game for tying a ribbon on the held potion.
 
-    The shop keeps running behind it, so customers keep waiting (and the
-    clock keeps ticking) while the player chooses.
+    A marker sweeps back and forth over a bar of the six ribbon colors.
+    Space stops it on a color; the interact key (E/Enter) then ties that
+    ribbon, or Space starts the marker again. The shop keeps running behind
+    it, so the customer's clock keeps ticking while the player plays.
     """
 
     is_overlay = True
-    SLOT_SIZE = 26  # UI pixels.
-    SLOT_GAP = 5
-    BOW_SCALE = 2  # Bows are drawn at twice the UI scale.
+    BAR_WIDTH = 168  # UI pixels.
+    BAR_HEIGHT = 12
+    BORDER = 1
+    # Seconds for the marker to cross the bar once.
+    SWEEP_TIME = 1.1
 
     def __init__(self, app, game: "GameScene") -> None:
         super().__init__(app)
         self.game = game
         self.world = game.world
-        # Stop walking; movement keys go to the picker while it is open.
+        # Stop walking; keys go to the mini-game while it is open.
         self.world.character._pressed_keys.clear()
         style = app.style
-        slot, gap = style.px(self.SLOT_SIZE), style.px(self.SLOT_GAP)
-        row_width = slot * len(RIBBON_COLORS) + gap * (len(RIBBON_COLORS) - 1)
-        # Only lightly dimmed: the waiting customer's order should stay visible.
         self.panel = MenuPanel(
-            style, row_width + style.px(24), style.px(70), "리본 고르기", dim_alpha=60
+            style, style.px(self.BAR_WIDTH + 24), style.px(62), "리본 묶기", dim_alpha=60
         )
         # At the top of the screen, so the order bubble at the counter stays
         # in view below it.
         self.panel.box.y = app.height - self.panel.box.h - style.px(14)
-        left = self.panel.box.centerx - row_width / 2
-        slot_y = self.panel.box.y + style.px(28)
-        self.slots = [
-            Box(left + index * (slot + gap), slot_y, slot, slot)
-            for index in range(len(RIBBON_COLORS))
-        ]
-        self.selected = -1
-        self._pressed = -1
+        self.bar = Box(
+            self.panel.box.centerx - style.px(self.BAR_WIDTH) / 2,
+            self.panel.box.y + style.px(26),
+            style.px(self.BAR_WIDTH),
+            style.px(self.BAR_HEIGHT),
+        )
+        self.position = 0.0  # Marker position along the bar, 0 to 1.
+        self.direction = 1
+        # The color the marker was stopped on, waiting to be confirmed.
+        self.chosen: str | None = None
 
-    def _slot_at(self, event: pico2d.Event) -> int:
-        x, y = mouse_position(event)
-        for index, box in enumerate(self.slots):
-            if box.contains(x, y):
-                return index
-        return -1
-
-    def _choose(self, index: int) -> None:
-        self.world.tie_ribbon(RIBBON_COLORS[index])
-        self.app.pop()
+    def _color_at_marker(self) -> str:
+        index = min(int(self.position * len(RIBBON_COLORS)), len(RIBBON_COLORS) - 1)
+        return RIBBON_COLORS[index]
 
     def handle_event(self, event: pico2d.Event) -> None:
-        if is_key(event, pico2d.SDLK_ESCAPE) or (
-            event.type == pico2d.SDL_MOUSEBUTTONDOWN and event.button == pico2d.SDL_BUTTON_RIGHT
-        ):
+        if is_key(event, pico2d.SDLK_ESCAPE):
             self.app.pop()
-        elif event.type == pico2d.SDL_MOUSEMOTION:
-            self.selected = self._slot_at(event)
-        elif event.type == pico2d.SDL_MOUSEBUTTONDOWN and event.button == pico2d.SDL_BUTTON_LEFT:
-            self._pressed = self._slot_at(event)
-        elif event.type == pico2d.SDL_MOUSEBUTTONUP and event.button == pico2d.SDL_BUTTON_LEFT:
-            index = self._slot_at(event)
-            if index != -1 and index == self._pressed:
-                self._choose(index)
-            self._pressed = -1
-        elif is_key(event, *LEFT_KEYS, *RIGHT_KEYS):
-            step = -1 if event.key in LEFT_KEYS else 1
-            start = 0 if self.selected == -1 and step == 1 else self.selected
-            self.selected = (start + step) % len(RIBBON_COLORS)
-        elif is_key(event, *CONFIRM_KEYS) and self.selected != -1:
-            self._choose(self.selected)
+        elif is_key(event, pico2d.SDLK_SPACE):
+            # Stop on a color, or start again after stopping.
+            self.chosen = self._color_at_marker() if self.chosen is None else None
+        elif is_key(event, *INTERACT_KEYS) and self.chosen is not None:
+            self.world.tie_ribbon(self.chosen)
+            self.app.pop()
 
     def update(self, delta_time: float) -> None:
+        if self.chosen is None:
+            self.position += self.direction * delta_time / self.SWEEP_TIME
+            if self.position >= 1.0:
+                self.position, self.direction = 2.0 - self.position, -1
+            elif self.position <= 0.0:
+                self.position, self.direction = -self.position, 1
         self.game.update(delta_time)
+        if self.app.scenes[-1] is not self:
+            return
         # Close if the round changed or the potion is gone (e.g. game over).
-        if self.app.scenes[-1] is self and (
-            self.game.world is not self.world
-            or not isinstance(self.world.held_item, Potion)
-        ):
+        if self.game.world is not self.world or not isinstance(self.world.held_item, Potion):
             self.app.pop()
 
     def draw(self) -> None:
         style = self.app.style
         self.panel.draw()
-        s = style.scale
-        for index, (color, box) in enumerate(zip(RIBBON_COLORS, self.slots)):
-            if index == self._pressed:
-                state = "pressed"
-            elif index == self.selected:
-                state = "hover"
-            else:
-                state = "idle"
-            NineSlice(style.button_images[state], 8, 8, 8, 8).draw(box, s)
-            top_gap, shadow = style.button_gaps[state]
-            face_center = (box.y + (shadow + 1) * s + box.y + box.h - (top_gap + 1) * s) / 2
-            bow = bow_image(color)
-            bs = s * self.BOW_SCALE
-            bow.draw_to_origin(
-                round(box.centerx - bow.w * bs / 2), round(face_center - bow.h * bs / 2),
-                bow.w * bs, bow.h * bs,
-            )
-            style.text.draw(
-                RIBBON_NAMES[color], box.centerx, box.y - style.px(7),
-                style.small_font_size, TEXT_DARK if index == self.selected else TEXT_MUTED,
-            )
-        style.text.draw(
-            "클릭해서 고르기   ·   ESC 취소",
-            self.panel.box.centerx, self.panel.box.y + style.px(7),
-            style.small_font_size, TEXT_MUTED,
-        )
+        self._draw_bar(style)
+        if self.chosen is None:
+            hint = "스페이스로 멈추기   ·   ESC 취소"
+            style.text.draw(hint, self.panel.box.centerx, self.panel.box.y + style.px(9),
+                            style.small_font_size, TEXT_MUTED)
+        else:
+            self._draw_chosen(style)
+
+    def _draw_bar(self, style: UiStyle) -> None:
+        border = style.px(self.BORDER)
+        bar = self.bar
+        fill_rect(Box(bar.x - border, bar.y - border, bar.w + border * 2, bar.h + border * 2),
+                  OUTLINE_COLOR, 255)
+        segment = bar.w / len(RIBBON_COLORS)
+        for index, color in enumerate(RIBBON_COLORS):
+            light, main = RIBBON_SHADES[color]
+            left = round(bar.x + index * segment)
+            right = round(bar.x + (index + 1) * segment)
+            fill_rect(Box(left, bar.y, right - left, bar.h), main, 255)
+            # A lighter strip along the top makes it look like ribbon.
+            fill_rect(Box(left, bar.y + bar.h - style.px(3), right - left, style.px(2)), light, 255)
+            if index:
+                fill_rect(Box(left, bar.y, border, bar.h), OUTLINE_COLOR, 255)
+        # The marker: a white post with a dark outline, taller than the bar.
+        marker_x = bar.x + bar.w * self.position
+        width, height = style.px(3), bar.h + style.px(8)
+        post = Box(marker_x - width / 2, bar.y - style.px(4), width, height)
+        fill_rect(Box(post.x - border, post.y - border, post.w + border * 2, post.h + border * 2),
+                  OUTLINE_COLOR, 255)
+        fill_rect(post, (255, 255, 255), 255)
+
+    def _draw_chosen(self, style: UiStyle) -> None:
+        """Show the bow the marker stopped on and how to confirm it."""
+        bow = bow_image(self.chosen)
+        s = style.scale * 3 // 2
+        y = self.panel.box.y + style.px(9)
+        name = f"{RIBBON_NAMES[self.chosen]} 리본   E/Enter 확정 · 스페이스 다시"
+        text_width = style.text.width(name, style.small_font_size)
+        total = bow.w * s + style.px(4) + text_width
+        left = self.panel.box.centerx - total / 2
+        bow.draw_to_origin(round(left), round(y - bow.h * s / 2), bow.w * s, bow.h * s)
+        style.text.draw(name, left + bow.w * s + style.px(4), y, style.small_font_size,
+                        TEXT_DARK, align="left")
 
 
 class ResultScene(Scene):

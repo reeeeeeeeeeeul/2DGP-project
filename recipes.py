@@ -27,6 +27,17 @@ RIBBON_NAMES = {
 }
 
 
+# Light and main shade of each ribbon (the same as the ribbon sprites).
+RIBBON_SHADES = {
+    "red": ((242, 138, 107), (217, 74, 74)),
+    "yellow": ((247, 214, 90), (232, 162, 58)),
+    "green": ((143, 209, 100), (79, 163, 79)),
+    "blue": ((90, 184, 232), (47, 127, 196)),
+    "purple": ((232, 138, 194), (143, 79, 168)),
+    "pink": ((247, 198, 223), (232, 138, 194)),
+}
+
+
 def bow_path(color: str) -> Path:
     return CUSTOM_ROOT / f"bow_{color}.png"
 
