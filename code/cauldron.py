@@ -6,6 +6,7 @@ from pathlib import Path
 import pico2d
 
 from camera import Camera
+from decoration import INTERIOR_ROOT
 from recipes import LIQUID_COLORS, liquid_shades
 from rect import Rect
 
@@ -24,14 +25,7 @@ CAULDRON_COLLISION_SIZE = CAULDRON_SIZE - 16
 # also walk up close behind it.
 CAULDRON_COLLISION_BOTTOM = 24
 CAULDRON_COLLISION_HEIGHT = 8
-CAULDRON_PATH = (
-    Path(__file__).parent
-    / "CozyInteriors_v1.0"
-    / "CozyInteriors"
-    / "03_Furniture"
-    / "Workshops"
-    / "cauldron_purple_anim_6f.png"
-)
+CAULDRON_PATH = INTERIOR_ROOT / "03_Furniture" / "Workshops" / "cauldron_purple_anim_6f.png"
 # Height of the liquid's surface above the bottom of the frame, in sprite pixels.
 CAULDRON_MOUTH_Y = 20
 SHAKE_TIME = 0.45

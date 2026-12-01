@@ -6,12 +6,12 @@ from pathlib import Path
 import pico2d
 
 from camera import Camera
-from decoration import ART_PIXEL
+from decoration import ART_PIXEL, RESOURCE_ROOT
 from rect import Rect
 from sprite_mask import AlphaMask
 
 
-CHARACTER_ROOT = Path(__file__).parent / "character"
+CHARACTER_ROOT = RESOURCE_ROOT / "character"
 # Every animation is drawn so the witch is this many art pixels tall. The
 # exported frames come in different sizes (32, 44, and 48 pixels) with the
 # witch drawn at slightly different scales, so each animation is resized.

@@ -8,7 +8,7 @@ from pathlib import Path
 import pico2d
 
 
-SETTINGS_PATH = Path(__file__).parent / "settings.json"
+SETTINGS_PATH = Path(__file__).parent.parent / "settings.json"
 VOLUME_STEPS = 10
 # Size of the window, relative to the screen, when not in fullscreen.
 WINDOWED_RATIO = 0.75

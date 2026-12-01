@@ -10,9 +10,13 @@ from rect import Rect
 
 # One art pixel covers this many world units.
 ART_PIXEL = 2
-INTERIOR_ROOT = Path(__file__).parent / "CozyInteriors_v1.0" / "CozyInteriors"
+# The project folder, one level above this code folder.
+PROJECT_ROOT = Path(__file__).parent.parent
+# All images and other assets live in this folder.
+RESOURCE_ROOT = PROJECT_ROOT / "resource"
+INTERIOR_ROOT = RESOURCE_ROOT / "CozyInteriors_v1.0" / "CozyInteriors"
 # Sprites drawn for this project in the same palette as the asset pack.
-CUSTOM_ROOT = Path(__file__).parent / "custom_assets"
+CUSTOM_ROOT = RESOURCE_ROOT / "custom_assets"
 
 
 class Decoration:

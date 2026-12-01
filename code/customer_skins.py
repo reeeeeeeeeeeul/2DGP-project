@@ -6,12 +6,12 @@ from pathlib import Path
 import pico2d
 
 from camera import Camera
-from decoration import ART_PIXEL
+from decoration import ART_PIXEL, RESOURCE_ROOT
 from rect import Rect
 from sprite_mask import AlphaMask
 
 
-ROOT = Path(__file__).parent
+ROOT = RESOURCE_ROOT
 CAT_ROOT = ROOT / "catcat" / "Free pack"
 
 

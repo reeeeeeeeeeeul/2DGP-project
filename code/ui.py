@@ -11,13 +11,10 @@ from pathlib import Path
 
 import pico2d
 
+from decoration import CUSTOM_ROOT, RESOURCE_ROOT
 
-UI_ROOT = (
-    Path(__file__).parent
-    / "Complete_UI_Essential_Pack_Free"
-    / "01_Flat_Theme"
-    / "Sprites"
-)
+
+UI_ROOT = RESOURCE_ROOT / "Complete_UI_Essential_Pack_Free" / "01_Flat_Theme" / "Sprites"
 # Korean/English font that ships with Pico2D.
 FONT_PATH = Path(os.environ["PICO2D_DATA_PATH"]) / "ConsolaMalgun.ttf"
 
@@ -230,9 +227,9 @@ class UiStyle:
         self.slider_handle = _load("Handle03a")
         self.underline = _load("BarFill01e")
         self.marker = _load("IconPlay01b")
-        custom = Path(__file__).parent / "custom_assets"
-        self.heart_full = pico2d.load_image(str(custom / "life_heart_full.png"))
-        self.heart_empty = pico2d.load_image(str(custom / "life_heart_empty.png"))
+
+        self.heart_full = pico2d.load_image(str(CUSTOM_ROOT / "life_heart_full.png"))
+        self.heart_empty = pico2d.load_image(str(CUSTOM_ROOT / "life_heart_empty.png"))
 
     def px(self, art_pixels: float) -> int:
         """Canvas pixels for a length given in UI art pixels."""

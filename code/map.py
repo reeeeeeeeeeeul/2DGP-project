@@ -142,7 +142,7 @@ class WorkshopMap:
         blue_flower_box = Decoration("04_Lights_Decor/Wall_Decor/flower_box_blue.png", 108, 131)
         # The fireplace stands where the cauldron used to be.
         fireplace = Decoration(
-            "03_Furniture/Tavern_Inn/fireplace_stone_48x48_anim_6f.png", 56, 112, 6, 0.12
+            "fireplace_warm_48x48_anim_6f.png", 56, 112, 6, 0.12, root=CUSTOM_ROOT
         )
         self.interactables: list[Interactable] = [
             IngredientSource(PURPLE_HERB, barrels[0]),

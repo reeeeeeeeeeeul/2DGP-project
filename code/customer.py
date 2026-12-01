@@ -2,7 +2,6 @@
 
 import math
 import random
-from pathlib import Path
 
 import pico2d
 
@@ -10,14 +9,14 @@ from camera import Camera
 from character import PLAYER_SIZE
 from customer_skins import SKIN_SPECS, CustomerSkin
 from carried_items import ICON_PIXEL, Potion, draw_potion
-from decoration import ART_PIXEL, CUSTOM_ROOT
+from decoration import ART_PIXEL, CUSTOM_ROOT, INTERIOR_ROOT
 from patience_bubble import bubble_frame
 from recipes import POTION_FRAME_SIZE, POTION_SHEET_PATH, RECIPES, RIBBON_COLORS
 from rect import Rect
 
 
 CUSTOMER_SPEED = 80
-UI_ROOT = Path(__file__).parent / "CozyInteriors_v1.0" / "CozyInteriors" / "08_UI"
+UI_ROOT = INTERIOR_ROOT / "08_UI"
 ORDER_BUBBLE_PATH = CUSTOM_ROOT / "order_bubble.png"
 # Where the middle of the ordered potion goes, in bubble pixels from the
 # bubble's bottom-left corner.

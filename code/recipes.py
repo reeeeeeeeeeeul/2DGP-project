@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from decoration import CUSTOM_ROOT
+from decoration import CUSTOM_ROOT, RESOURCE_ROOT
 
 
 # Ingredient names, used by the ingredient sources and the recipes below.
@@ -43,7 +43,7 @@ def bow_path(color: str) -> Path:
 
 
 # Potion sprites, one 32x32 frame per potion in recipe order.
-POTION_SHEET_PATH = Path(__file__).parent / "potion.png"
+POTION_SHEET_PATH = RESOURCE_ROOT / "potion.png"
 POTION_FRAME_SIZE = 32
 
 # Recipe i makes potion frame i; the order of the ingredients does not matter.

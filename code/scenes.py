@@ -1,10 +1,10 @@
 """Title screen, gameplay, pause menu, and settings menu."""
 
-from pathlib import Path
 
 import pico2d
 
 from carried_items import Potion, bow_image
+from decoration import RESOURCE_ROOT
 from game_world import CUSTOMERS_PER_ROUND, INTERACT_KEYS, MAX_LIVES, GameWorld
 from recipes import RIBBON_COLORS, RIBBON_NAMES, RIBBON_SHADES
 from settings import VOLUME_STEPS, Settings
@@ -29,7 +29,7 @@ from ui import (
 
 
 GAME_TITLE = "마녀의 작은 공방"
-TITLE_BACKGROUND_PATH = Path(__file__).parent / "alexas_fotos-background-image-809773.jpg"
+TITLE_BACKGROUND_PATH = RESOURCE_ROOT / "alexas_fotos-background-image-809773.jpg"
 # Horizontal center of the title and menu, as a share of the screen width.
 # The paw prints on the background run through the left and bottom.
 TITLE_COLUMN_X = 0.73
