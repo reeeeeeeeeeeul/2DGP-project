@@ -1,23 +1,38 @@
 """Conversion from world coordinates to canvas pixels."""
 
+import math
+
 from rect import Rect
 
 
 class Camera:
-    """Fits the map in the center of the canvas, keeping its aspect ratio."""
+    """Fits the view in the center of the canvas, keeping its aspect ratio.
+
+    The scale is snapped so one art pixel always covers a whole number of
+    screen pixels, which keeps the pixel art crisp.
+    """
 
     def __init__(
         self,
-        map_rect: Rect,
+        view_rect: Rect,
         canvas_width: int,
         canvas_height: int,
+        art_pixel: float = 1,
     ) -> None:
-        self.scale = min(
-            canvas_width / map_rect.width,
-            canvas_height / map_rect.height,
+        fit_scale = min(
+            canvas_width / view_rect.width,
+            canvas_height / view_rect.height,
         )
-        self.origin_x = round((canvas_width - map_rect.width * self.scale) / 2)
-        self.origin_y = round((canvas_height - map_rect.height * self.scale) / 2)
+        pixels_per_art_pixel = max(1, math.floor(fit_scale * art_pixel))
+        self.scale = pixels_per_art_pixel / art_pixel
+        self.origin_x = round(
+            (canvas_width - view_rect.width * self.scale) / 2
+            - view_rect.left * self.scale
+        )
+        self.origin_y = round(
+            (canvas_height - view_rect.height * self.scale) / 2
+            - view_rect.bottom * self.scale
+        )
 
     def tile_area(self, rect: Rect) -> tuple[int, int, int, int]:
         """Return (x, y, w, h) with edges rounded so neighbors leave no gaps."""

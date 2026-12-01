@@ -5,10 +5,11 @@ import pico2d
 from camera import Camera
 from character import Character
 from customer import Customer
+from decoration import ART_PIXEL
 from map import WorkshopMap
 
 
-BACKGROUND_COLOR = (35, 28, 43)
+BACKGROUND_COLOR = (27, 33, 30)
 
 
 class GameWorld:
@@ -18,7 +19,12 @@ class GameWorld:
         self.canvas_width = canvas_width
         self.canvas_height = canvas_height
         self.workshop_map = WorkshopMap()
-        self.camera = Camera(self.workshop_map.rect, canvas_width, canvas_height)
+        self.camera = Camera(
+            self.workshop_map.view_rect,
+            canvas_width,
+            canvas_height,
+            ART_PIXEL,
+        )
         self.character = Character(self.workshop_map.rect)
         self.customer = Customer(self.workshop_map.rect, self.camera.scale)
 

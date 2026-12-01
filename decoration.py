@@ -1,0 +1,63 @@
+"""Static or animated interior decorations placed on the art pixel grid."""
+
+from pathlib import Path
+
+import pico2d
+
+from camera import Camera
+from rect import Rect
+
+
+# One art pixel covers this many world units.
+ART_PIXEL = 2
+INTERIOR_ROOT = Path(__file__).parent / "CozyInteriors_v1.0" / "CozyInteriors"
+# Sprites drawn for this project in the same palette as the asset pack.
+CUSTOM_ROOT = Path(__file__).parent / "custom_assets"
+
+
+class Decoration:
+    """A sprite (optionally a horizontal animation strip) at a fixed spot.
+
+    Positions are given in art pixels from the map's bottom-left corner so a
+    layout can be read directly against the 16x16 tile grid of the assets.
+    """
+
+    def __init__(
+        self,
+        relative_path: str,
+        x: float,
+        y: float,
+        frame_count: int = 1,
+        frame_duration: float = 0.15,
+        start_frame: int = 0,
+        root: Path = INTERIOR_ROOT,
+    ) -> None:
+        self.image = pico2d.load_image(str(root / relative_path))
+        self.frame_count = frame_count
+        self.frame_duration = frame_duration
+        self.frame_width = self.image.w // frame_count
+        self.frame_index = start_frame % frame_count
+        self.frame_timer = 0.0
+        self.rect = Rect(
+            x * ART_PIXEL,
+            y * ART_PIXEL,
+            self.frame_width * ART_PIXEL,
+            self.image.h * ART_PIXEL,
+        )
+
+    def update(self, delta_time: float) -> None:
+        if self.frame_count == 1:
+            return
+        self.frame_timer += delta_time
+        while self.frame_timer >= self.frame_duration:
+            self.frame_timer -= self.frame_duration
+            self.frame_index = (self.frame_index + 1) % self.frame_count
+
+    def draw(self, camera: Camera) -> None:
+        self.image.clip_draw_to_origin(
+            self.frame_index * self.frame_width,
+            0,
+            self.frame_width,
+            self.image.h,
+            *camera.tile_area(self.rect),
+        )
