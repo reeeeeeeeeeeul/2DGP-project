@@ -3,10 +3,10 @@
 import pico2d
 
 from camera import Camera
-from cauldron import Cauldron
+from cauldron import CAULDRON_SIZE, Cauldron
 from character import PLAYER_SIZE
 from decoration import ART_PIXEL, CUSTOM_ROOT, INTERIOR_ROOT, Decoration
-from interactable import Interactable
+from interactable import Disposal, IngredientSource, Interactable
 from long_table import LongTable
 from rect import Rect
 
@@ -44,7 +44,12 @@ COUNTER_Y = 8  # Art pixels; the counter is two tiles tall.
 # The bell piece sits off the tile grid so it is right beside the customer.
 COUNTER_BELL_X = 88
 COUNTER_COLLISION_HEIGHT = TILE_SIZE
-CAULDRON_TOP = MAP_HEIGHT - TILE_SIZE // 2
+# The rug in the middle of the room, in art pixels; the cauldron stands on it.
+RUG_X, RUG_Y = 48, 54
+RUG_WIDTH, RUG_HEIGHT = 64, 48
+CAULDRON_TOP = (RUG_Y + RUG_HEIGHT / 2) * ART_PIXEL + CAULDRON_SIZE / 2
+# Where the player starts: in front of the cauldron, in world units.
+PLAYER_START = (MAP_WIDTH / 2 - PLAYER_SIZE / 2, 76)
 
 # The 47-blob wall top sheet lists its tiles in this neighbor-mask order.
 BLOB_MASKS = (
@@ -68,7 +73,7 @@ def _floor_variant(column: int, row: int) -> int:
 
 
 class WorkshopMap:
-    """A cozy log cabin workshop with shelves, a cauldron, and a counter."""
+    """A cozy log cabin workshop with a fireplace, a cauldron, and a counter."""
 
     def __init__(self) -> None:
         self.rect = Rect(0, 0, MAP_WIDTH, MAP_HEIGHT)
@@ -96,43 +101,44 @@ class WorkshopMap:
         self.border_tiles = self._build_border_tiles()
 
         self.rugs = [
-            Decoration("01_Interior_Tiles/Rugs/Fixed/rug_green_64x48.png", 48, 54),
+            Decoration("01_Interior_Tiles/Rugs/Fixed/rug_green_64x48.png", RUG_X, RUG_Y),
             Decoration("01_Interior_Tiles/Door_Mats/door_mat_green.png", 72, 0),
         ]
         # Ingredient sources: barrels along the left wall and the flower boxes
-        # on either side of the cauldron.
+        # under the windows on either side of the fireplace.
         barrels = [
             Decoration("03_Furniture/Shops/barrel_flowers.png", 0, 94),
             Decoration("03_Furniture/Shops/barrel_apples.png", 0, 80),
             Decoration("03_Furniture/Shops/barrel_pears.png", 0, 66),
             Decoration("03_Furniture/Shops/barrel_carrots.png", 0, 52),
         ]
-        red_flower_box = Decoration("04_Lights_Decor/Wall_Decor/flower_box_red.png", 48, 131)
-        blue_flower_box = Decoration("04_Lights_Decor/Wall_Decor/flower_box_blue.png", 96, 131)
-        self.interactables = [
-            Interactable("violet", barrels[0], (143, 79, 168)),
-            Interactable("apple", barrels[1], (217, 74, 74)),
-            Interactable("pear", barrels[2], (79, 163, 79)),
-            Interactable("carrot", barrels[3], (232, 162, 58)),
-            Interactable("red_flower", red_flower_box, (232, 138, 194)),
-            Interactable("blue_flower", blue_flower_box, (47, 127, 196)),
+        red_flower_box = Decoration("04_Lights_Decor/Wall_Decor/flower_box_red.png", 36, 131)
+        blue_flower_box = Decoration("04_Lights_Decor/Wall_Decor/flower_box_blue.png", 108, 131)
+        # The fireplace stands where the cauldron used to be.
+        fireplace = Decoration(
+            "03_Furniture/Tavern_Inn/fireplace_stone_48x48_anim_6f.png", 56, 112, 6, 0.12
+        )
+        self.interactables: list[Interactable] = [
+            IngredientSource("violet", barrels[0], (143, 79, 168)),
+            IngredientSource("apple", barrels[1], (217, 74, 74)),
+            IngredientSource("pear", barrels[2], (79, 163, 79)),
+            IngredientSource("carrot", barrels[3], (232, 162, 58)),
+            IngredientSource("red_flower", red_flower_box, (232, 138, 194)),
+            IngredientSource("blue_flower", blue_flower_box, (47, 127, 196)),
+            Disposal(fireplace),
         ]
 
         self.wall_decor = [
-            Decoration("02_Walls_Doors/Extras/window_curtains_green_night.png", 48, 140),
-            Decoration("02_Walls_Doors/Extras/window_curtains_green_night.png", 96, 140),
+            Decoration("02_Walls_Doors/Extras/window_curtains_green_night.png", 36, 140),
+            Decoration("02_Walls_Doors/Extras/window_curtains_green_night.png", 108, 140),
             red_flower_box,
             blue_flower_box,
-            Decoration("03_Furniture/Workshops/herb_drying_rack.png", 64, 143),
-            Decoration("04_Lights_Decor/Wall_Decor/herbs_bundle_green.png", 32, 148),
-            Decoration("04_Lights_Decor/Wall_Decor/garlic_bundle.png", 112, 148),
         ]
         # Furniture against the walls; drawn behind characters.
         self.furniture = [
-            Decoration("04_Lights_Decor/Lights/candelabra_gold_anim_6f.png", 0, 118, 6, 0.14),
-            Decoration("03_Furniture/Shops/goods_shelf_potions.png", 16, 120),
-            Decoration("03_Furniture/Workshops/alchemy_table_anim_4f.png", 112, 120, 4, 0.3),
-            Decoration("03_Furniture/Witch_Hut/owl_perch_anim_4f.png", 144, 118, 4, 0.5),
+            Decoration("03_Furniture/Shops/goods_shelf_potions.png", 0, 120),
+            fireplace,
+            Decoration("03_Furniture/Workshops/alchemy_table_anim_4f.png", 128, 120, 4, 0.3),
             LongTable(136, 40, 24, 78),
             *barrels,
         ]
@@ -196,8 +202,17 @@ class WorkshopMap:
         """The floor line where the two-tile-tall rear wall begins."""
         return self.rect.top - TILE_SIZE * 2
 
-    def draw(self, camera: Camera, focused: Interactable | None = None) -> None:
-        """Draw the room; the focused object gets a white outline."""
+    def draw(
+        self,
+        camera: Camera,
+        actors: list,
+        focused: Interactable | None = None,
+    ) -> None:
+        """Draw the room and actors; the focused object gets a white outline.
+
+        Furniture, the cauldron, and actors are depth-sorted together so the
+        player can walk behind the cauldron in the middle of the room.
+        """
         self._draw_floor(camera)
         for rug in self.rugs:
             rug.draw(camera)
@@ -206,7 +221,7 @@ class WorkshopMap:
             self._draw_item(camera, item, focused)
         # Higher items stand further back, so draw them first.
         for item in sorted(
-            [*self.furniture, self.cauldron],
+            [*self.furniture, self.cauldron, *actors],
             key=lambda item: -item.rect.bottom,
         ):
             self._draw_item(camera, item, focused)

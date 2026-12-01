@@ -1,4 +1,4 @@
-"""Objects the player can take an ingredient from with the E key."""
+"""Objects the player can use with the E key."""
 
 import ctypes
 from pathlib import Path
@@ -13,10 +13,11 @@ from rect import Rect
 OUTLINE_COLOR = (255, 255, 255, 255)
 
 
-def load_outline_image(path: Path) -> pico2d.Image:
+def load_outline_image(path: Path, frame_width: int) -> pico2d.Image:
     """Return an image of a one-pixel ring around the opaque pixels of path.
 
-    The ring image is one pixel larger than the source on every side.
+    Only the first frame_width columns (the first animation frame) are used.
+    The ring image is one pixel larger than the frame on every side.
     """
     loaded = pico2d.IMG_Load(str(path).encode("utf-8"))
     if not loaded:
@@ -26,7 +27,7 @@ def load_outline_image(path: Path) -> pico2d.Image:
         loaded, pico2d.SDL_PIXELFORMAT_ABGR8888, 0
     )
     pico2d.SDL_FreeSurface(loaded)
-    width, height = source.contents.w, source.contents.h
+    width, height = frame_width, source.contents.h
     source_pitch = source.contents.pitch
     source_pixels = ctypes.cast(
         source.contents.pixels, ctypes.POINTER(ctypes.c_uint8)
@@ -65,25 +66,24 @@ def load_outline_image(path: Path) -> pico2d.Image:
 
 
 class Interactable:
-    """A static decoration that gives the player an ingredient.
+    """A decoration the player can use; it shows a white outline in focus."""
 
-    The color stands in for the ingredient until it has its own sprite.
-    """
-
-    def __init__(
-        self,
-        ingredient: str,
-        decoration: Decoration,
-        color: tuple[int, int, int],
-    ) -> None:
-        self.ingredient = ingredient
+    def __init__(self, decoration: Decoration) -> None:
         self.decoration = decoration
-        self.color = color
-        self.outline_image = load_outline_image(decoration.path)
+        self.outline_image = load_outline_image(
+            decoration.path, decoration.frame_width
+        )
 
     @property
     def rect(self) -> Rect:
         return self.decoration.rect
+
+    def can_use(self, held: "IngredientSource | None") -> bool:
+        raise NotImplementedError
+
+    def use(self, held: "IngredientSource | None") -> "IngredientSource | None":
+        """Use the object and return what the player holds afterwards."""
+        raise NotImplementedError
 
     def draw_outline(self, camera: Camera) -> None:
         rect = self.decoration.rect
@@ -97,3 +97,37 @@ class Interactable:
                 )
             )
         )
+
+
+class IngredientSource(Interactable):
+    """Gives one ingredient; the held ingredient can also be put back here.
+
+    The color stands in for the ingredient until it has its own sprite.
+    """
+
+    def __init__(
+        self,
+        ingredient: str,
+        decoration: Decoration,
+        color: tuple[int, int, int],
+    ) -> None:
+        super().__init__(decoration)
+        self.ingredient = ingredient
+        self.color = color
+
+    def can_use(self, held: "IngredientSource | None") -> bool:
+        return held is None or held is self
+
+    def use(self, held: "IngredientSource | None") -> "IngredientSource | None":
+        return self if held is None else None
+
+
+class Disposal(Interactable):
+    """Destroys whatever the player is holding."""
+
+    def can_use(self, held: IngredientSource | None) -> bool:
+        return held is not None
+
+    def use(self, held: IngredientSource | None) -> IngredientSource | None:
+        del held
+        return None

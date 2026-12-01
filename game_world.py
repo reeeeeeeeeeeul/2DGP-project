@@ -8,19 +8,26 @@ from camera import Camera
 from character import Character
 from customer import Customer
 from decoration import ART_PIXEL
-from interactable import Interactable
-from map import WorkshopMap
+from interactable import IngredientSource, Interactable
+from map import PLAYER_START, WorkshopMap
 from rect import Rect
 
 
 BACKGROUND_COLOR = (27, 33, 30)
-# Largest distance between the player's center and an object's center at
+# Largest distance from the player's center to the edge of an object at
 # which the object can be used.
-INTERACTION_RANGE = 44
+INTERACTION_REACH = 20
 HELD_ITEM_SIZE = 16
 HELD_ITEM_GAP = 4
 HELD_ITEM_BORDER = 2
 HELD_ITEM_BORDER_COLOR = (43, 30, 47)
+
+
+def _distance_to_rect(x: float, y: float, rect: Rect) -> float:
+    """Distance from a point to the nearest point of rect (0 if inside)."""
+    dx = max(rect.left - x, 0, x - rect.right)
+    dy = max(rect.bottom - y, 0, y - rect.top)
+    return math.hypot(dx, dy)
 
 
 class GameWorld:
@@ -37,8 +44,9 @@ class GameWorld:
             ART_PIXEL,
         )
         self.character = Character(self.workshop_map.rect)
+        self.character.rect.left, self.character.rect.bottom = PLAYER_START
         self.customer = Customer(self.workshop_map.rect, self.camera.scale)
-        self.held_item: Interactable | None = None
+        self.held_item: IngredientSource | None = None
         self.focused: Interactable | None = None
 
     def handle_event(self, event: pico2d.Event) -> None:
@@ -47,30 +55,32 @@ class GameWorld:
             self._interact()
 
     def _interact(self) -> None:
-        """Take an ingredient, or put the held one back where it came from."""
-        if self.focused is None:
-            return
-        if self.held_item is None:
-            self.held_item = self.focused
-        elif self.held_item is self.focused:
-            self.held_item = None
+        """Use the focused object, e.g. take, put back, or burn an ingredient."""
+        if self.focused is not None:
+            self.held_item = self.focused.use(self.held_item)
 
     def _find_focus(self) -> Interactable | None:
-        """Return the closest usable object within reach, if any.
+        """Return the object the player would use with E, if any.
 
-        While something is held, only its source can be used (to put it back).
+        Of the objects within reach, only the one whose center is nearest is
+        considered, so neighbors packed closely together never both light up.
+        It is returned only if it can be used with what the player holds.
         """
         player = self.character.rect
         nearest = None
-        nearest_distance = INTERACTION_RANGE
+        nearest_distance = math.inf
         for item in self.workshop_map.interactables:
+            if _distance_to_rect(player.centerx, player.centery, item.rect) > (
+                INTERACTION_REACH
+            ):
+                continue
             distance = math.hypot(
                 item.rect.centerx - player.centerx,
                 item.rect.centery - player.centery,
             )
-            if distance <= nearest_distance:
+            if distance < nearest_distance:
                 nearest, nearest_distance = item, distance
-        if self.held_item is not None and nearest is not self.held_item:
+        if nearest is None or not nearest.can_use(self.held_item):
             return None
         return nearest
 
@@ -98,8 +108,7 @@ class GameWorld:
             *BACKGROUND_COLOR,
             filled=True,
         )
-        self.workshop_map.draw(self.camera, self.focused)
-        self.character.draw(self.camera)
+        self.workshop_map.draw(self.camera, [self.character], self.focused)
         self.workshop_map.draw_foreground(self.camera)
         self.customer.draw(self.camera)
         self._draw_held_item()
