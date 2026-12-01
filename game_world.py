@@ -45,7 +45,7 @@ class GameWorld:
         )
         self.character = Character(self.workshop_map.rect)
         self.character.rect.left, self.character.rect.bottom = PLAYER_START
-        self.customer = Customer(self.workshop_map.rect, self.camera.scale)
+        self.customer = Customer(self.workshop_map.rect)
         self.workshop_map.bell.customer = self.customer
         # Customers who got their order and are walking out.
         self.leaving_customers: list[Customer] = []
@@ -112,7 +112,6 @@ class GameWorld:
         self.leaving_customers.append(self.customer)
         self.customer = Customer(
             self.workshop_map.rect,
-            self.camera.scale,
             previous_order=self.customer.order,
         )
         self.workshop_map.bell.customer = self.customer
@@ -141,7 +140,13 @@ class GameWorld:
             )
 
     def _draw_cauldron_contents(self) -> None:
-        """Show the icons of what has been put in the cauldron above it."""
+        """Show the icons of what has been put in the cauldron above it.
+
+        Once both ingredients are in, the liquid's color shows the potion, so
+        the icons are hidden.
+        """
+        if self.workshop_map.cauldron_input.is_full:
+            return
         cauldron_rect = self.workshop_map.cauldron.rect
         self._draw_ingredient_row(
             self.workshop_map.cauldron_input.contents,

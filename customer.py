@@ -1,8 +1,6 @@
 """Automatic customer movement, animation, random look, and random order."""
 
-import ctypes
 import math
-import os
 import random
 from pathlib import Path
 
@@ -11,35 +9,34 @@ import pico2d
 from camera import Camera
 from character import PLAYER_SIZE
 from customer_skins import SKIN_SPECS, CustomerSkin
-from decoration import ART_PIXEL
+from carried_items import ICON_PIXEL, Potion
+from decoration import ART_PIXEL, CUSTOM_ROOT
+from recipes import POTION_FRAME_SIZE, POTION_SHEET_PATH, RECIPES
 from rect import Rect
 
 
 CUSTOMER_SPEED = 80
-ORDERS = ("a", "b", "c", "d", "e", "f")
-SPEECH_FRAME_SIZE = 11
-# Frames 0-6 open the bubble; frame 6 is empty and frame 7 (unused) has dots.
-SPEECH_FRAME_COUNT = 7
-SPEECH_FRAME_DURATION = 0.15
-SPEECH_SCALE = 2
-SPEECH_SIZE = SPEECH_FRAME_SIZE * SPEECH_SCALE
-SPEECH_GAP = 2
-# Vertical center of the order text, measured from the bubble's bottom.
-SPEECH_TEXT_CENTER = 6 * SPEECH_SCALE
-SPEECH_TEXT_SIZE = 12
-SPEECH_TEXT_COLOR = (24, 20, 37)
-# Korean/English font that ships with Pico2D.
-FONT_PATH = Path(os.environ["PICO2D_DATA_PATH"]) / "ConsolaMalgun.ttf"
-SPEECH_INDICATORS_PATH = (
-    Path(__file__).parent
-    / "tiny-speech-indicators"
-    / "tiny-speech-indicators"
-    / "speech_bubble_animation-11x11.png"
-)
+UI_ROOT = Path(__file__).parent / "CozyInteriors_v1.0" / "CozyInteriors" / "08_UI"
+ORDER_BUBBLE_PATH = CUSTOM_ROOT / "order_bubble.png"
+# Where the middle of the ordered potion goes, in bubble pixels from the
+# bubble's bottom-left corner.
+ORDER_POTION_CENTER = (10, 14)
+HEART_PATH = UI_ROOT / "Emotes" / "emote_heart.png"
+ANGRY_PATH = UI_ROOT / "Emotes" / "emote_angry.png"
+BUBBLE_GAP = 2
+# How far left of the head each bubble's left edge is, so its tail points
+# down at the head. The order bubble's tail is at its bottom-right (keeping
+# the bubble clear of the counter bell); the emotes' tails are bottom-left.
+ORDER_BUBBLE_OFFSET_X = 37
+EMOTE_OFFSET_X = 6
 
 
 class Customer:
     """A customer who walks in from the right, orders, and leaves to the left.
+
+    The order is one of the recipe potions, shown in a speech bubble. When
+    served, the customer leaves with a heart if the potion is right and an
+    angry face if not.
 
     Each customer looks like a randomly chosen cat. The rect is the spot the
     customer stands on; the sprite is drawn with its feet on the bottom edge,
@@ -49,8 +46,7 @@ class Customer:
     def __init__(
         self,
         map_rect: Rect,
-        display_scale: float,
-        previous_order: str | None = None,
+        previous_order: int | None = None,
     ) -> None:
         self.skin = CustomerSkin(random.choice(SKIN_SPECS))
         self._animation = self.skin.walk_left
@@ -64,19 +60,16 @@ class Customer:
         self._path_index = 0
         self._exit_x = map_rect.left - PLAYER_SIZE
         self.received = None
+        self.is_satisfied = False
         self.is_leaving = False
         self.is_gone = False
-        self.speech_image = pico2d.load_image(str(SPEECH_INDICATORS_PATH))
-        self._speech_frame_index = 0
-        self._speech_timer = 0.0
         # A new customer never repeats the order of the one before.
         self.order = random.choice(
-            [order for order in ORDERS if order != previous_order]
+            [potion for potion in range(len(RECIPES)) if potion != previous_order]
         )
-        self._font = pico2d.load_font(
-            str(FONT_PATH),
-            round(SPEECH_TEXT_SIZE * display_scale),
-        )
+        self.bubble_image = pico2d.load_image(str(ORDER_BUBBLE_PATH))
+        self.potion_sheet = pico2d.load_image(str(POTION_SHEET_PATH))
+        self.reaction_image = None
         self.is_arrived = False
 
     def update(
@@ -97,7 +90,6 @@ class Customer:
                 self._animation = self.skin.waiting
                 self._animation.restart()
             self.is_arrived = True
-            self._update_speech_indicator(delta_time)
 
         self._animation.update(delta_time)
 
@@ -107,8 +99,12 @@ class Customer:
         return self.is_arrived and not self.is_leaving
 
     def receive(self, item) -> None:
-        """Take the finished order and start walking out to the left."""
+        """Take a potion, react to it, and start walking out to the left."""
         self.received = item
+        self.is_satisfied = isinstance(item, Potion) and item.potion == self.order
+        self.reaction_image = pico2d.load_image(
+            str(HEART_PATH if self.is_satisfied else ANGRY_PATH)
+        )
         self.is_leaving = True
         self._path = [(self._exit_x, self.rect.bottom)]
         self._path_index = 0
@@ -123,7 +119,36 @@ class Customer:
     def draw(self, camera: Camera) -> None:
         self._animation.draw(camera, self.rect.centerx, self.rect.bottom)
         if self.is_waiting:
-            self._draw_speech_indicator(camera)
+            self._draw_order(camera)
+        elif self.reaction_image is not None:
+            self._draw_bubble(camera, self.reaction_image, EMOTE_OFFSET_X)
+
+    def _draw_bubble(self, camera: Camera, image: pico2d.Image, offset_x: float) -> Rect:
+        """Draw a speech bubble image above the head and return its area."""
+        width, height = image.w * ART_PIXEL, image.h * ART_PIXEL
+        area = Rect(
+            self.rect.centerx - offset_x,
+            self.head_top + BUBBLE_GAP,
+            width,
+            height,
+        )
+        image.draw_to_origin(*camera.sprite_area(area))
+        return area
+
+    def _draw_order(self, camera: Camera) -> None:
+        """Draw the bubble with the ordered potion inside it."""
+        bubble = self._draw_bubble(camera, self.bubble_image, ORDER_BUBBLE_OFFSET_X)
+        size = POTION_FRAME_SIZE * ICON_PIXEL
+        center_x, center_y = ORDER_POTION_CENTER
+        self.potion_sheet.clip_draw_to_origin(
+            self.order * POTION_FRAME_SIZE, 0, POTION_FRAME_SIZE, POTION_FRAME_SIZE,
+            *camera.sprite_area(Rect(
+                bubble.left + center_x * ART_PIXEL - size / 2,
+                bubble.bottom + center_y * ART_PIXEL - size / 2,
+                size,
+                size,
+            )),
+        )
 
     def _move_to_waypoint(self, delta_time: float) -> None:
         target_x, target_y = self._path[self._path_index]
@@ -137,50 +162,3 @@ class Customer:
         else:
             self.rect.left += offset_x / distance * step
             self.rect.bottom += offset_y / distance * step
-
-    def _update_speech_indicator(self, delta_time: float) -> None:
-        """Play the opening animation once and stay on the empty bubble."""
-        if self._is_speech_open():
-            return
-        self._speech_timer += delta_time
-        self._speech_frame_index = min(
-            int(self._speech_timer / SPEECH_FRAME_DURATION),
-            SPEECH_FRAME_COUNT - 1,
-        )
-
-    def _is_speech_open(self) -> bool:
-        return self._speech_frame_index == SPEECH_FRAME_COUNT - 1
-
-    def _draw_speech_indicator(self, camera: Camera) -> None:
-        speech_rect = Rect(
-            self.rect.centerx - SPEECH_SIZE / 2,
-            self.head_top + SPEECH_GAP,
-            SPEECH_SIZE,
-            SPEECH_SIZE,
-        )
-        self.speech_image.clip_draw_to_origin(
-            self._speech_frame_index * SPEECH_FRAME_SIZE,
-            0,
-            SPEECH_FRAME_SIZE,
-            SPEECH_FRAME_SIZE,
-            *camera.sprite_area(speech_rect),
-        )
-        if self._is_speech_open():
-            self._draw_order(camera, speech_rect)
-
-    def _draw_order(self, camera: Camera, speech_rect: Rect) -> None:
-        x, y, width, _ = camera.sprite_area(speech_rect)
-        text_width = ctypes.c_int()
-        pico2d.TTF_SizeUTF8(
-            self._font.font,
-            self.order.encode("utf-8"),
-            ctypes.byref(text_width),
-            None,
-        )
-        # Font.draw takes the left edge and the vertical center of the text.
-        self._font.draw(
-            x + (width - text_width.value) / 2,
-            y + SPEECH_TEXT_CENTER * camera.scale,
-            self.order,
-            SPEECH_TEXT_COLOR,
-        )
