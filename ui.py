@@ -230,6 +230,9 @@ class UiStyle:
         self.slider_handle = _load("Handle03a")
         self.underline = _load("BarFill01e")
         self.marker = _load("IconPlay01b")
+        custom = Path(__file__).parent / "custom_assets"
+        self.heart_full = pico2d.load_image(str(custom / "life_heart_full.png"))
+        self.heart_empty = pico2d.load_image(str(custom / "life_heart_empty.png"))
 
     def px(self, art_pixels: float) -> int:
         """Canvas pixels for a length given in UI art pixels."""

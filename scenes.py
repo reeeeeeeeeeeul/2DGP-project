@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pico2d
 
-from game_world import GameWorld
+from game_world import MAX_LIVES, GameWorld
 from settings import VOLUME_STEPS, Settings
 from ui import (
     CONFIRM_KEYS,
@@ -32,6 +32,13 @@ TITLE_BACKGROUND_PATH = Path(__file__).parent / "alexas_fotos-background-image-8
 # The paw prints on the background run through the left and bottom.
 TITLE_COLUMN_X = 0.73
 DIM_COLOR = (30, 18, 10)
+# Hearts in the top-left corner: drawn at twice the UI scale.
+HEART_SCALE = 2
+HEART_MARGIN = 8  # UI pixels from the screen edges.
+HEART_SPACING = 3
+# A heart that was just lost blinks for this long.
+HEART_BLINK_TIME = 1.0
+HEART_BLINK_PERIOD = 0.15
 TEXT_FADED = (196, 170, 140)  # The option that is not chosen.
 
 
@@ -127,6 +134,8 @@ class GameScene(Scene):
     def __init__(self, app) -> None:
         super().__init__(app)
         self.world = GameWorld(app.width, app.height)
+        self._shown_lives = self.world.lives
+        self._blink_timer = 0.0
 
     def handle_event(self, event: pico2d.Event) -> None:
         if is_key(event, pico2d.SDLK_ESCAPE):
@@ -141,9 +150,33 @@ class GameScene(Scene):
 
     def update(self, delta_time: float) -> None:
         self.world.update(delta_time)
+        if self.world.lives < self._shown_lives:
+            self._blink_timer = HEART_BLINK_TIME
+        self._shown_lives = self.world.lives
+        self._blink_timer = max(self._blink_timer - delta_time, 0.0)
+        if self.world.is_game_over:
+            self.app.push(GameOverScene(self.app))
 
     def draw(self) -> None:
         self.world.draw()
+        self._draw_lives()
+
+    def _draw_lives(self) -> None:
+        """Draw a full heart per life left and empty hearts for lost lives."""
+        style = self.app.style
+        s = style.scale * HEART_SCALE
+        image = style.heart_full
+        width, height = image.w * s, image.h * s
+        x = style.px(HEART_MARGIN)
+        y = self.app.height - style.px(HEART_MARGIN) - height
+        lives = self.world.lives
+        blinking = self._blink_timer > 0 and int(self._blink_timer / HEART_BLINK_PERIOD) % 2 == 0
+        for index in range(MAX_LIVES):
+            # The heart just lost flashes full before staying empty.
+            full = index < lives or (index == lives and blinking)
+            heart = style.heart_full if full else style.heart_empty
+            heart.draw_to_origin(round(x), round(y), width, height)
+            x += width + style.px(HEART_SPACING)
 
 
 class MenuPanel:
@@ -184,8 +217,9 @@ class PauseScene(Scene):
             Button("계속하기", app.pop, width, height),
             Button("설정", lambda: app.push(SettingsScene(app)), width, height),
             Button("타이틀로", lambda: app.change(TitleScene(app)), width, height),
+            Button("게임 종료", app.quit, width, height),
         ])
-        self.panel = MenuPanel(style, style.px(128), style.px(104), "일시정지")
+        self.panel = MenuPanel(style, style.px(128), style.px(131), "일시정지")
         self.menu.layout(self.panel.box.centerx, self.panel.title_y - style.px(16), style.px(5))
 
     def handle_event(self, event: pico2d.Event) -> None:
@@ -200,6 +234,43 @@ class PauseScene(Scene):
     def draw(self) -> None:
         self.panel.draw()
         self.menu.draw(self.app.style)
+
+
+class GameOverScene(Scene):
+    """Shown when every life is lost; the game behind it stays frozen."""
+
+    is_overlay = True
+
+    def __init__(self, app) -> None:
+        super().__init__(app)
+        style = app.style
+        width, height = style.px(88), style.px(22)
+        self.menu = ButtonMenu([
+            Button("다시 시작", lambda: app.change(GameScene(app)), width, height),
+            Button("타이틀로", lambda: app.change(TitleScene(app)), width, height),
+            Button("게임 종료", app.quit, width, height),
+        ])
+        self.panel = MenuPanel(style, style.px(128), style.px(124), "게임 오버")
+        self.message_y = self.panel.title_y - style.px(19)
+        self.menu.layout(self.panel.box.centerx, self.message_y - style.px(9), style.px(5))
+
+    def handle_event(self, event: pico2d.Event) -> None:
+        self.menu.handle_event(event)
+
+    def update(self, delta_time: float) -> None:
+        self.menu.update(delta_time)
+
+    def draw(self) -> None:
+        style = self.app.style
+        self.panel.draw()
+        style.text.draw(
+            "화난 손님이 너무 많았어요...",
+            self.panel.box.centerx,
+            self.message_y,
+            style.small_font_size,
+            TEXT_MUTED,
+        )
+        self.menu.draw(style)
 
 
 class SettingsScene(Scene):

@@ -21,6 +21,10 @@ INTERACTION_REACH = 20
 INGREDIENT_SPACING = 2
 HELD_ITEM_GAP = 4
 CAULDRON_CONTENTS_GAP = 2
+MAX_LIVES = 3
+# Seconds between losing the last life and the game over screen, so the
+# player sees the last customer storm out.
+GAME_OVER_DELAY = 1.5
 
 
 def _distance_to_rect(x: float, y: float, rect: Rect) -> float:
@@ -49,6 +53,9 @@ class GameWorld:
         self.workshop_map.bell.customer = self.customer
         # Customers who got their order and are walking out.
         self.leaving_customers: list[Customer] = []
+        # A life is lost each time a customer leaves angry.
+        self.lives = MAX_LIVES
+        self._game_over_timer = GAME_OVER_DELAY
         self.held_item: Carried | None = None
         self.focused: Interactable | None = None
 
@@ -106,9 +113,18 @@ class GameWorld:
             customer for customer in self.leaving_customers if not customer.is_gone
         ]
         self.focused = self._find_focus()
+        if self.lives == 0:
+            self._game_over_timer -= delta_time
+
+    @property
+    def is_game_over(self) -> bool:
+        """Whether every life is lost and the last customer has stormed off."""
+        return self.lives == 0 and self._game_over_timer <= 0
 
     def _next_customer(self) -> None:
         """Send the served customer out and let a new one in from the right."""
+        if not self.customer.is_satisfied:
+            self.lives = max(self.lives - 1, 0)
         self.leaving_customers.append(self.customer)
         self.customer = Customer(
             self.workshop_map.rect,
