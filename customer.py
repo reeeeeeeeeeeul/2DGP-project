@@ -1,4 +1,4 @@
-"""Automatic customer movement, animation, and random order."""
+"""Automatic customer movement, animation, random look, and random order."""
 
 import ctypes
 import math
@@ -9,7 +9,9 @@ from pathlib import Path
 import pico2d
 
 from camera import Camera
-from character import Character, PLAYER_SIZE
+from character import PLAYER_SIZE
+from customer_skins import SKIN_SPECS, CustomerSkin
+from decoration import ART_PIXEL
 from rect import Rect
 
 
@@ -36,13 +38,23 @@ SPEECH_INDICATORS_PATH = (
 )
 
 
-class Customer(Character):
-    """A customer who enters from the lower-right and walks to the center."""
+class Customer:
+    """A customer who enters from the lower-right and walks to the center.
+
+    Each customer looks like a randomly chosen cat. The rect is the spot the
+    customer stands on; the sprite is drawn with its feet on the bottom edge,
+    centered horizontally.
+    """
 
     def __init__(self, map_rect: Rect, display_scale: float) -> None:
-        super().__init__(map_rect)
-        self.rect.right = map_rect.right
-        self.rect.bottom = map_rect.bottom
+        self.skin = CustomerSkin(random.choice(SKIN_SPECS))
+        self._animation = self.skin.walk_left
+        self.rect = Rect(
+            map_rect.right - PLAYER_SIZE,
+            map_rect.bottom,
+            PLAYER_SIZE,
+            PLAYER_SIZE,
+        )
         self._path = [(map_rect.centerx - PLAYER_SIZE / 2, self.rect.bottom)]
         self._path_index = 0
         self.speech_image = pico2d.load_image(str(SPEECH_INDICATORS_PATH))
@@ -67,14 +79,21 @@ class Customer(Character):
 
         is_moving = self._path_index < len(self._path)
         if not is_moving:
-            self._facing = "up"
+            if not self.is_arrived:
+                self._animation = self.skin.waiting
+                self._animation.restart()
             self.is_arrived = True
             self._update_speech_indicator(delta_time)
 
-        self._update_animation(delta_time, is_moving, False)
+        self._animation.update(delta_time)
+
+    @property
+    def head_top(self) -> float:
+        """The world y of the top of the head in the current animation."""
+        return self.rect.bottom + self._animation.head_height * ART_PIXEL
 
     def draw(self, camera: Camera) -> None:
-        super().draw(camera)
+        self._animation.draw(camera, self.rect.centerx, self.rect.bottom)
         if self.is_arrived:
             self._draw_speech_indicator(camera)
 
@@ -84,8 +103,6 @@ class Customer(Character):
         offset_y = target_y - self.rect.bottom
         distance = math.hypot(offset_x, offset_y)
         step = CUSTOMER_SPEED * delta_time
-        if distance > 0:
-            self._update_facing(offset_x, offset_y)
         if step >= distance:
             self.rect.left, self.rect.bottom = target_x, target_y
             self._path_index += 1

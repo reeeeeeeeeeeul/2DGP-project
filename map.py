@@ -3,10 +3,10 @@
 import pico2d
 
 from camera import Camera
-from cauldron import CAULDRON_SIZE, Cauldron
+from cauldron import CAULDRON_POT_CENTER, CAULDRON_SIZE, Cauldron
 from character import PLAYER_SIZE
 from decoration import ART_PIXEL, CUSTOM_ROOT, INTERIOR_ROOT, Decoration
-from interactable import Disposal, IngredientSource, Interactable
+from interactable import Disposal, IngredientInput, IngredientSource, Interactable
 from long_table import LongTable
 from rect import Rect
 
@@ -44,10 +44,13 @@ COUNTER_Y = 8  # Art pixels; the counter is two tiles tall.
 # The bell piece sits off the tile grid so it is right beside the customer.
 COUNTER_BELL_X = 88
 COUNTER_COLLISION_HEIGHT = TILE_SIZE
-# The rug in the middle of the room, in art pixels; the cauldron stands on it.
-RUG_X, RUG_Y = 48, 54
+# The cauldron stands in the middle of the room, in art pixels.
+CAULDRON_BOTTOM = 62
+CAULDRON_TOP = CAULDRON_BOTTOM * ART_PIXEL + CAULDRON_SIZE
+# The rug is centered on the pot itself, not on the steam above it.
 RUG_WIDTH, RUG_HEIGHT = 64, 48
-CAULDRON_TOP = (RUG_Y + RUG_HEIGHT / 2) * ART_PIXEL + CAULDRON_SIZE / 2
+RUG_X = MAP_TILES * TILE // 2 - RUG_WIDTH // 2
+RUG_Y = CAULDRON_BOTTOM + CAULDRON_POT_CENTER - RUG_HEIGHT // 2
 # Where the player starts: in front of the cauldron, in world units.
 PLAYER_START = (MAP_WIDTH / 2 - PLAYER_SIZE / 2, 76)
 
@@ -102,7 +105,6 @@ class WorkshopMap:
 
         self.rugs = [
             Decoration("01_Interior_Tiles/Rugs/Fixed/rug_green_64x48.png", RUG_X, RUG_Y),
-            Decoration("01_Interior_Tiles/Door_Mats/door_mat_green.png", 72, 0),
         ]
         # Ingredient sources: barrels along the left wall and the flower boxes
         # under the windows on either side of the fireplace.
@@ -127,6 +129,8 @@ class WorkshopMap:
             IngredientSource("blue_flower", blue_flower_box, (47, 127, 196)),
             Disposal(fireplace),
         ]
+        self.cauldron_input = IngredientInput(self.cauldron)
+        self.interactables.append(self.cauldron_input)
 
         self.wall_decor = [
             Decoration("02_Walls_Doors/Extras/window_curtains_green_night.png", 36, 140),

@@ -8,6 +8,7 @@ import pico2d
 from camera import Camera
 from decoration import ART_PIXEL, Decoration
 from rect import Rect
+from sprite_mask import AlphaMask
 
 
 OUTLINE_COLOR = (255, 255, 255, 255)
@@ -19,24 +20,11 @@ def load_outline_image(path: Path, frame_width: int) -> pico2d.Image:
     Only the first frame_width columns (the first animation frame) are used.
     The ring image is one pixel larger than the frame on every side.
     """
-    loaded = pico2d.IMG_Load(str(path).encode("utf-8"))
-    if not loaded:
-        raise IOError(f"cannot load {path}")
-    # ABGR8888 stores the bytes as R, G, B, A on little-endian machines.
-    source = pico2d.SDL_ConvertSurfaceFormat(
-        loaded, pico2d.SDL_PIXELFORMAT_ABGR8888, 0
-    )
-    pico2d.SDL_FreeSurface(loaded)
-    width, height = frame_width, source.contents.h
-    source_pitch = source.contents.pitch
-    source_pixels = ctypes.cast(
-        source.contents.pixels, ctypes.POINTER(ctypes.c_uint8)
-    )
+    mask = AlphaMask(path)
+    width, height = frame_width, mask.height
 
     def is_opaque(x: int, y: int) -> bool:
-        if not (0 <= x < width and 0 <= y < height):
-            return False
-        return source_pixels[y * source_pitch + x * 4 + 3] > 0
+        return x < width and mask.is_opaque(x, y)
 
     # New surfaces start fully transparent.
     ring = pico2d.SDL_CreateRGBSurfaceWithFormat(
@@ -60,7 +48,6 @@ def load_outline_image(path: Path, frame_width: int) -> pico2d.Image:
                     ring_pixels[offset + channel] = value
 
     texture = pico2d.SDL_CreateTextureFromSurface(pico2d.pico2d.renderer, ring)
-    pico2d.SDL_FreeSurface(source)
     pico2d.SDL_FreeSurface(ring)
     return pico2d.pico2d.Image(texture)
 
@@ -120,6 +107,22 @@ class IngredientSource(Interactable):
 
     def use(self, held: "IngredientSource | None") -> "IngredientSource | None":
         return self if held is None else None
+
+
+class IngredientInput(Interactable):
+    """Takes the held ingredient and remembers everything put in, in order."""
+
+    def __init__(self, decoration: Decoration) -> None:
+        super().__init__(decoration)
+        self.contents: list[IngredientSource] = []
+
+    def can_use(self, held: IngredientSource | None) -> bool:
+        return held is not None
+
+    def use(self, held: IngredientSource | None) -> IngredientSource | None:
+        if held is not None:
+            self.contents.append(held)
+        return None
 
 
 class Disposal(Interactable):

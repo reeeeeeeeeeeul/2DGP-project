@@ -17,10 +17,13 @@ BACKGROUND_COLOR = (27, 33, 30)
 # Largest distance from the player's center to the edge of an object at
 # which the object can be used.
 INTERACTION_REACH = 20
-HELD_ITEM_SIZE = 16
+# Ingredients are shown as colored squares until they have sprites.
+INGREDIENT_SIZE = 16
+INGREDIENT_BORDER = 2
+INGREDIENT_BORDER_COLOR = (43, 30, 47)
+INGREDIENT_SPACING = 2
 HELD_ITEM_GAP = 4
-HELD_ITEM_BORDER = 2
-HELD_ITEM_BORDER_COLOR = (43, 30, 47)
+CAULDRON_CONTENTS_GAP = 2
 
 
 def _distance_to_rect(x: float, y: float, rect: Rect) -> float:
@@ -111,29 +114,49 @@ class GameWorld:
         self.workshop_map.draw(self.camera, [self.character], self.focused)
         self.workshop_map.draw_foreground(self.camera)
         self.customer.draw(self.camera)
-        self._draw_held_item()
-
-    def _draw_held_item(self) -> None:
-        """Show the held ingredient as a colored square above the player."""
-        if self.held_item is None:
-            return
-        square = Rect(
-            self.character.rect.centerx - HELD_ITEM_SIZE / 2,
-            self.character.head_top + HELD_ITEM_GAP,
-            HELD_ITEM_SIZE,
-            HELD_ITEM_SIZE,
-        )
-        inner = Rect(
-            square.left + HELD_ITEM_BORDER,
-            square.bottom + HELD_ITEM_BORDER,
-            square.width - HELD_ITEM_BORDER * 2,
-            square.height - HELD_ITEM_BORDER * 2,
-        )
-        for rect, color in (
-            (square, HELD_ITEM_BORDER_COLOR),
-            (inner, self.held_item.color),
-        ):
-            x, y, width, height = self.camera.sprite_area(rect)
-            pico2d.draw_rectangle(
-                x, y, x + width - 1, y + height - 1, *color, filled=True
+        self._draw_cauldron_contents()
+        if self.held_item is not None:
+            self._draw_ingredient_row(
+                [self.held_item],
+                self.character.rect.centerx,
+                self.character.head_top + HELD_ITEM_GAP,
             )
+
+    def _draw_cauldron_contents(self) -> None:
+        """Show what has been put in the cauldron as squares above it."""
+        cauldron_rect = self.workshop_map.cauldron.rect
+        self._draw_ingredient_row(
+            self.workshop_map.cauldron_input.contents,
+            cauldron_rect.centerx,
+            cauldron_rect.top + CAULDRON_CONTENTS_GAP,
+        )
+
+    def _draw_ingredient_row(
+        self,
+        ingredients: list[IngredientSource],
+        centerx: float,
+        bottom: float,
+    ) -> None:
+        """Draw ingredients as a row of colored squares centered on centerx."""
+        row_width = (
+            len(ingredients) * (INGREDIENT_SIZE + INGREDIENT_SPACING)
+            - INGREDIENT_SPACING
+        )
+        left = centerx - row_width / 2
+        for ingredient in ingredients:
+            square = Rect(left, bottom, INGREDIENT_SIZE, INGREDIENT_SIZE)
+            inner = Rect(
+                square.left + INGREDIENT_BORDER,
+                square.bottom + INGREDIENT_BORDER,
+                square.width - INGREDIENT_BORDER * 2,
+                square.height - INGREDIENT_BORDER * 2,
+            )
+            for rect, color in (
+                (square, INGREDIENT_BORDER_COLOR),
+                (inner, ingredient.color),
+            ):
+                x, y, width, height = self.camera.sprite_area(rect)
+                pico2d.draw_rectangle(
+                    x, y, x + width - 1, y + height - 1, *color, filled=True
+                )
+            left += INGREDIENT_SIZE + INGREDIENT_SPACING
