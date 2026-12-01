@@ -509,7 +509,7 @@ class ResultScene(Scene):
 
 
 class SettingsScene(Scene):
-    """Volume sliders, a fullscreen switch, and the controls."""
+    """Volume sliders and a fullscreen switch."""
 
     is_overlay = True
 
@@ -527,9 +527,10 @@ class SettingsScene(Scene):
 
         self.music = Slider(settings.music_volume, VOLUME_STEPS, control_width, style)
         self.effects = Slider(settings.effect_volume, VOLUME_STEPS, control_width, style)
-        # Row centers from the top of the panel.
+        # Row centers from the top of the panel, spread evenly between the
+        # title and the back button.
         self.rows = ["music", "effects", "fullscreen", "back"]
-        row_y = [box.y + box.h - style.px(offset) for offset in (24, 42, 60)]
+        row_y = [box.y + box.h - style.px(offset) for offset in (28, 54, 80)]
         self.row_y = dict(zip(self.rows, row_y))
         for slider, name in ((self.music, "music"), (self.effects, "effects")):
             slider.box.x = control_x
@@ -660,12 +661,5 @@ class SettingsScene(Scene):
                     width, style.px(2),
                 )
 
-        style.text.draw(
-            "이동 WASD/방향키   ·   상호작용 E/Enter   ·   일시정지 ESC",
-            self.panel.box.centerx,
-            self.back.box.y + self.back.box.h + style.px(9),
-            style.small_font_size,
-            TEXT_MUTED,
-        )
         self.back_menu.selected = 0 if current == "back" else -1
         self.back_menu.draw(style)
