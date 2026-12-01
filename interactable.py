@@ -6,12 +6,16 @@ from pathlib import Path
 import pico2d
 
 from camera import Camera
-from decoration import ART_PIXEL, Decoration
+from carried_items import EmptyBottle, Potion, draw_ingredient_square, INGREDIENT_SIZE
+from decoration import ART_PIXEL, CUSTOM_ROOT, Decoration
 from rect import Rect
 from sprite_mask import AlphaMask
 
 
 OUTLINE_COLOR = (255, 255, 255, 255)
+# Each potion takes exactly this many ingredients.
+CAULDRON_CAPACITY = 2
+POTION_IMAGE_PATH = CUSTOM_ROOT / "potion_placeholder.png"
 
 
 def load_outline_image(path: Path, frame_width: int) -> pico2d.Image:
@@ -65,10 +69,10 @@ class Interactable:
     def rect(self) -> Rect:
         return self.decoration.rect
 
-    def can_use(self, held: "IngredientSource | None") -> bool:
+    def can_use(self, held: "Carried | None") -> bool:
         raise NotImplementedError
 
-    def use(self, held: "IngredientSource | None") -> "IngredientSource | None":
+    def use(self, held: "Carried | None") -> "Carried | None":
         """Use the object and return what the player holds afterwards."""
         raise NotImplementedError
 
@@ -102,35 +106,73 @@ class IngredientSource(Interactable):
         self.ingredient = ingredient
         self.color = color
 
-    def can_use(self, held: "IngredientSource | None") -> bool:
+    def can_use(self, held: "Carried | None") -> bool:
         return held is None or held is self
 
-    def use(self, held: "IngredientSource | None") -> "IngredientSource | None":
+    def use(self, held: "Carried | None") -> "Carried | None":
         return self if held is None else None
+
+    def draw_above(self, camera: Camera, centerx: float, bottom: float) -> None:
+        """Draw the ingredient as carried above someone's head."""
+        draw_ingredient_square(
+            camera, centerx - INGREDIENT_SIZE / 2, bottom, self.color
+        )
+
+
+# Anything the player can hold.
+Carried = IngredientSource | EmptyBottle | Potion
 
 
 class IngredientInput(Interactable):
-    """Takes the held ingredient and remembers everything put in, in order."""
+    """The cauldron: takes up to two ingredients, then fills a bottle."""
 
     def __init__(self, decoration: Decoration) -> None:
         super().__init__(decoration)
         self.contents: list[IngredientSource] = []
+        self.potion_image = pico2d.load_image(str(POTION_IMAGE_PATH))
 
-    def can_use(self, held: IngredientSource | None) -> bool:
-        return held is not None
+    @property
+    def is_full(self) -> bool:
+        return len(self.contents) >= CAULDRON_CAPACITY
 
-    def use(self, held: IngredientSource | None) -> IngredientSource | None:
-        if held is not None:
-            self.contents.append(held)
+    def can_use(self, held: Carried | None) -> bool:
+        if isinstance(held, IngredientSource):
+            return not self.is_full
+        if isinstance(held, EmptyBottle):
+            return self.is_full
+        return False
+
+    def use(self, held: Carried | None) -> Carried | None:
+        if isinstance(held, EmptyBottle):
+            potion = Potion(self.contents, self.potion_image)
+            self.contents.clear()
+            return potion
+        self.contents.append(held)
         return None
+
+
+class BottleSource(Interactable):
+    """An empty bottle on the table; it can be taken once the cauldron is full."""
+
+    def __init__(self, decoration: Decoration, cauldron: IngredientInput) -> None:
+        super().__init__(decoration)
+        self.cauldron = cauldron
+        self.bottle = EmptyBottle(decoration.image)
+
+    def can_use(self, held: Carried | None) -> bool:
+        return held is None and self.cauldron.is_full
+
+    def use(self, held: Carried | None) -> Carried | None:
+        del held
+        return self.bottle
 
 
 class Disposal(Interactable):
     """Destroys whatever the player is holding."""
 
-    def can_use(self, held: IngredientSource | None) -> bool:
+    def can_use(self, held: Carried | None) -> bool:
         return held is not None
 
-    def use(self, held: IngredientSource | None) -> IngredientSource | None:
+    def use(self, held: Carried | None) -> Carried | None:
         del held
         return None

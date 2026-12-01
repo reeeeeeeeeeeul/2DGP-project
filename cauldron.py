@@ -17,7 +17,11 @@ CAULDRON_FRAME_DURATION = 0.15
 # pixels; the steam above the pot makes the frame taller than the pot.
 CAULDRON_POT_CENTER = 11
 CAULDRON_COLLISION_SIZE = CAULDRON_SIZE - 16
-CAULDRON_COLLISION_HEIGHT = CAULDRON_COLLISION_SIZE - 16
+# The player's whole sprite collides, so the box starts above the cauldron's
+# base (the player stops in front of the pot) and is short so the player can
+# also walk up close behind it.
+CAULDRON_COLLISION_BOTTOM = 24
+CAULDRON_COLLISION_HEIGHT = 8
 CAULDRON_PATH = (
     Path(__file__).parent
     / "CozyInteriors_v1.0"
@@ -43,10 +47,9 @@ class Cauldron:
             CAULDRON_SIZE,
             CAULDRON_SIZE,
         )
-        collision_top = self.rect.top - (CAULDRON_SIZE - CAULDRON_COLLISION_SIZE) / 2
         self.collision_rect = Rect(
             self.rect.centerx - CAULDRON_COLLISION_SIZE / 2,
-            collision_top - CAULDRON_COLLISION_HEIGHT,
+            self.rect.bottom + CAULDRON_COLLISION_BOTTOM,
             CAULDRON_COLLISION_SIZE,
             CAULDRON_COLLISION_HEIGHT,
         )

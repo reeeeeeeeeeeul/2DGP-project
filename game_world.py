@@ -8,7 +8,8 @@ from camera import Camera
 from character import Character
 from customer import Customer
 from decoration import ART_PIXEL
-from interactable import IngredientSource, Interactable
+from carried_items import INGREDIENT_SIZE, draw_ingredient_square
+from interactable import Carried, IngredientSource, Interactable
 from map import PLAYER_START, WorkshopMap
 from rect import Rect
 
@@ -17,10 +18,6 @@ BACKGROUND_COLOR = (27, 33, 30)
 # Largest distance from the player's center to the edge of an object at
 # which the object can be used.
 INTERACTION_REACH = 20
-# Ingredients are shown as colored squares until they have sprites.
-INGREDIENT_SIZE = 16
-INGREDIENT_BORDER = 2
-INGREDIENT_BORDER_COLOR = (43, 30, 47)
 INGREDIENT_SPACING = 2
 HELD_ITEM_GAP = 4
 CAULDRON_CONTENTS_GAP = 2
@@ -49,7 +46,7 @@ class GameWorld:
         self.character = Character(self.workshop_map.rect)
         self.character.rect.left, self.character.rect.bottom = PLAYER_START
         self.customer = Customer(self.workshop_map.rect, self.camera.scale)
-        self.held_item: IngredientSource | None = None
+        self.held_item: Carried | None = None
         self.focused: Interactable | None = None
 
     def handle_event(self, event: pico2d.Event) -> None:
@@ -116,8 +113,8 @@ class GameWorld:
         self.customer.draw(self.camera)
         self._draw_cauldron_contents()
         if self.held_item is not None:
-            self._draw_ingredient_row(
-                [self.held_item],
+            self.held_item.draw_above(
+                self.camera,
                 self.character.rect.centerx,
                 self.character.head_top + HELD_ITEM_GAP,
             )
@@ -144,19 +141,5 @@ class GameWorld:
         )
         left = centerx - row_width / 2
         for ingredient in ingredients:
-            square = Rect(left, bottom, INGREDIENT_SIZE, INGREDIENT_SIZE)
-            inner = Rect(
-                square.left + INGREDIENT_BORDER,
-                square.bottom + INGREDIENT_BORDER,
-                square.width - INGREDIENT_BORDER * 2,
-                square.height - INGREDIENT_BORDER * 2,
-            )
-            for rect, color in (
-                (square, INGREDIENT_BORDER_COLOR),
-                (inner, ingredient.color),
-            ):
-                x, y, width, height = self.camera.sprite_area(rect)
-                pico2d.draw_rectangle(
-                    x, y, x + width - 1, y + height - 1, *color, filled=True
-                )
+            draw_ingredient_square(self.camera, left, bottom, ingredient.color)
             left += INGREDIENT_SIZE + INGREDIENT_SPACING

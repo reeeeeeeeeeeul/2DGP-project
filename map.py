@@ -6,7 +6,13 @@ from camera import Camera
 from cauldron import CAULDRON_POT_CENTER, CAULDRON_SIZE, Cauldron
 from character import PLAYER_SIZE
 from decoration import ART_PIXEL, CUSTOM_ROOT, INTERIOR_ROOT, Decoration
-from interactable import Disposal, IngredientInput, IngredientSource, Interactable
+from interactable import (
+    BottleSource,
+    Disposal,
+    IngredientInput,
+    IngredientSource,
+    Interactable,
+)
 from long_table import LongTable
 from rect import Rect
 
@@ -147,11 +153,15 @@ class WorkshopMap:
             *barrels,
         ]
         # Empty bottles at the far end of the long table, ribbons at the near end.
-        self.table_items = [
+        bottles = [
             Decoration("bottle_tall_empty.png", 136, 98, root=CUSTOM_ROOT),
             Decoration("bottle_round_empty.png", 145, 101, root=CUSTOM_ROOT),
             Decoration("bottle_round_empty.png", 140, 88, root=CUSTOM_ROOT),
         ]
+        self.interactables.extend(
+            BottleSource(bottle, self.cauldron_input) for bottle in bottles
+        )
+        self.table_items = list(bottles)
         self.table_items.extend(
             Decoration(f"ribbon_{color}.png", 139, 67 - index * 3, root=CUSTOM_ROOT)
             for index, color in enumerate(
@@ -230,7 +240,7 @@ class WorkshopMap:
         ):
             self._draw_item(camera, item, focused)
         for item in self.table_items:
-            item.draw(camera)
+            self._draw_item(camera, item, focused)
 
     @staticmethod
     def _draw_item(camera: Camera, item, focused: Interactable | None) -> None:

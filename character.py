@@ -1,53 +1,35 @@
 """Player character sprite, keyboard input, and movement."""
 
-from pathlib import Path
-
 import pico2d
 
 from camera import Camera
+from decoration import ART_PIXEL
+from hero_sprites import CHARACTER_HEIGHT, AnchoredAnimation, HeroSprites
 from rect import Rect
 
 
+# The player's rect is the area used for movement and collisions. The witch
+# sprite is taller than it and is drawn with her feet on its bottom edge.
 PLAYER_SIZE = 32
 PLAYER_SPEED = 120
-FRAME_SIZE = 16
-FRAME_COUNT = 8
-IDLE_FRAME_COUNT = 3
-SLEEP_FRAME = 3
 SLEEP_DELAY = 5.0
-WALK_FRAME_START = 4
-# How far the head drops in each animation frame, in sprite sheet pixels.
-HEAD_DROPS = (0, 1, 0, 0, 1, 0, 1, 0)
-ANIMATION_FRAME_DURATION = 0.1
-CHARACTER_SHEET_PATH = Path(__file__).parent / "16x16-character-8D-template.png"
+IDLE_FRAME_DURATION = 0.2
+WALK_FRAME_DURATION = 0.1
 MOVEMENT_KEYS = {
     pico2d.SDLK_w: (0, 1),
     pico2d.SDLK_a: (-1, 0),
     pico2d.SDLK_s: (0, -1),
     pico2d.SDLK_d: (1, 0),
 }
-# Row numbers count from the top of the sprite sheet.
-FACING_ROWS = {
-    "down": 0,
-    "down_left": 1,
-    "left": 2,
-    "up_left": 3,
-    "up": 4,
-    "up_right": 5,
-    "right": 6,
-    "down_right": 7,
-}
 
 
 class Character:
-    """A controllable 16x16 character displayed at the game's pixel scale."""
+    """A controllable witch who can face up, down, left, and right."""
 
     def __init__(self, map_rect: Rect) -> None:
-        self.image = pico2d.load_image(str(CHARACTER_SHEET_PATH))
+        self.sprites = HeroSprites(IDLE_FRAME_DURATION, WALK_FRAME_DURATION)
         self._facing = "down"
-        self._animation_frame = 0
-        self._animation_timer = 0.0
-        self._is_moving = False
+        self._animation: AnchoredAnimation = self.sprites.idle[self._facing]
         self._inactive_time = 0.0
         self.rect = Rect(
             map_rect.centerx - PLAYER_SIZE / 2,
@@ -59,9 +41,8 @@ class Character:
 
     @property
     def head_top(self) -> float:
-        """The world y of the top of the head in the current frame."""
-        drop = HEAD_DROPS[self._animation_frame] * PLAYER_SIZE / FRAME_SIZE
-        return self.rect.top - drop
+        """The world y of the top of the witch's hat."""
+        return self.rect.bottom + CHARACTER_HEIGHT * ART_PIXEL
 
     def handle_event(self, event: pico2d.Event) -> None:
         if event.key not in MOVEMENT_KEYS:
@@ -99,15 +80,7 @@ class Character:
         )
 
     def draw(self, camera: Camera) -> None:
-        # Pico2D clips from the bottom of the image.
-        clip_bottom = self.image.h - (FACING_ROWS[self._facing] + 1) * FRAME_SIZE
-        self.image.clip_draw_to_origin(
-            self._animation_frame * FRAME_SIZE,
-            clip_bottom,
-            FRAME_SIZE,
-            FRAME_SIZE,
-            *camera.sprite_area(self.rect),
-        )
+        self._animation.draw(camera, self.rect.centerx, self.rect.bottom)
 
     def _get_direction(self) -> tuple[int, int]:
         if not self._pressed_keys:
@@ -131,27 +104,17 @@ class Character:
         is_sleeping: bool,
     ) -> None:
         if is_sleeping:
-            self._animation_frame = SLEEP_FRAME
-            self._animation_timer = 0.0
-            return
-
-        animation_start = WALK_FRAME_START if is_moving else 0
-        animation_count = (
-            FRAME_COUNT - WALK_FRAME_START if is_moving else IDLE_FRAME_COUNT
-        )
-        if is_moving != self._is_moving:
-            self._animation_frame = animation_start
-            self._animation_timer = 0.0
-            self._is_moving = is_moving
+            animations = self.sprites.sleep
+        elif is_moving:
+            animations = self.sprites.walk
         else:
-            self._animation_timer += delta_time
-
-        while self._animation_timer >= ANIMATION_FRAME_DURATION:
-            self._animation_timer -= ANIMATION_FRAME_DURATION
-            self._animation_frame = (
-                animation_start
-                + (self._animation_frame - animation_start + 1) % animation_count
-            )
+            animations = self.sprites.idle
+        animation = animations[self._facing]
+        if animation is not self._animation:
+            self._animation = animation
+            self._animation.restart()
+        else:
+            self._animation.update(delta_time)
 
     def _move(
         self,

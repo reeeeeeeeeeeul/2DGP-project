@@ -1,0 +1,156 @@
+{
+  "group_id": "8304c2e8-3d5e-4838-a046-578e1f40399e",
+  "states": [
+    {
+      "character": {
+        "id": "448410ce-41dc-4060-9478-3c8c6805b86a",
+        "name": "Idle",
+        "prompt": "\uac08\uc0c9 \ub54b\uc740 \uc591\uac08\ub798 \uba38\ub9ac\uc5d0 \ub178\ub780\uc0c9 \ub208. \ub9c8\ub140\ubaa8\uc790\ub97c \uc4f0\uace0\uc788\ub294 \uaf2c\ub9c8 \ub9c8\ub140. \ubaa8\uc790 \ub05d\uc5d0\ub294 \ub178\ub780 \ubc29\uc6b8\uc774 \ub2ec\ub838\uace0 \uc637\uc740 \uc804\ubc18\uc801\uc73c\ub85c \ub178\ub780 \uacc4\uc5f4\uc784. 4\ubc29\ud5a5 \uc6c0\uc9c1\uc784\uc774 \uc788\uc74c",
+        "size": {
+          "width": 32,
+          "height": 32
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "high top-down",
+        "created_at": "2026-12-01T01:41:06.970003+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Breathing_Idle": {
+            "south": [
+              "Idle/animations/Breathing_Idle/south/frame_000.png",
+              "Idle/animations/Breathing_Idle/south/frame_001.png",
+              "Idle/animations/Breathing_Idle/south/frame_002.png",
+              "Idle/animations/Breathing_Idle/south/frame_003.png"
+            ],
+            "east": [
+              "Idle/animations/Breathing_Idle/east/frame_000.png",
+              "Idle/animations/Breathing_Idle/east/frame_001.png",
+              "Idle/animations/Breathing_Idle/east/frame_002.png",
+              "Idle/animations/Breathing_Idle/east/frame_003.png"
+            ],
+            "north": [
+              "Idle/animations/Breathing_Idle/north/frame_000.png",
+              "Idle/animations/Breathing_Idle/north/frame_001.png",
+              "Idle/animations/Breathing_Idle/north/frame_002.png",
+              "Idle/animations/Breathing_Idle/north/frame_003.png"
+            ],
+            "west": [
+              "Idle/animations/Breathing_Idle/west/frame_000.png",
+              "Idle/animations/Breathing_Idle/west/frame_001.png",
+              "Idle/animations/Breathing_Idle/west/frame_002.png",
+              "Idle/animations/Breathing_Idle/west/frame_003.png"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "character": {
+        "id": "bfab9ed7-016c-48bf-94c2-87466022b860",
+        "name": "walking",
+        "prompt": "\uac08\uc0c9 \ub54b\uc740 \uc591\uac08\ub798 \uba38\ub9ac\uc5d0 \ub178\ub780\uc0c9 \ub208. \ub9c8\ub140\ubaa8\uc790\ub97c \uc4f0\uace0\uc788\ub294 \uaf2c\ub9c8 \ub9c8\ub140. \ubaa8\uc790 \ub05d\uc5d0\ub294 \ub178\ub780 \ubc29\uc6b8\uc774 \ub2ec\ub838\uace0 \uc637\uc740 \uc804\ubc18\uc801\uc73c\ub85c \ub178\ub780\uc0c9 \uacc4\uc5f4\uc784. 4\ubc29\ud5a5 \uc6c0\uc9c1\uc784\uc774 \uc788\uc74c",
+        "size": {
+          "width": 32,
+          "height": 32
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "high top-down",
+        "created_at": "2026-12-01T01:43:18.876673+00:00"
+      },
+      "folder": "walking",
+      "frames": {
+        "rotations": {
+          "south": "walking/rotations/south.png",
+          "south-east": "walking/rotations/south-east.png",
+          "east": "walking/rotations/east.png",
+          "north-east": "walking/rotations/north-east.png",
+          "north": "walking/rotations/north.png",
+          "north-west": "walking/rotations/north-west.png",
+          "west": "walking/rotations/west.png",
+          "south-west": "walking/rotations/south-west.png"
+        },
+        "animations": {
+          "Walking": {
+            "north": [
+              "walking/animations/Walking/north/frame_000.png",
+              "walking/animations/Walking/north/frame_001.png",
+              "walking/animations/Walking/north/frame_002.png",
+              "walking/animations/Walking/north/frame_003.png",
+              "walking/animations/Walking/north/frame_004.png",
+              "walking/animations/Walking/north/frame_005.png"
+            ],
+            "south": [
+              "walking/animations/Walking/south/frame_000.png",
+              "walking/animations/Walking/south/frame_001.png",
+              "walking/animations/Walking/south/frame_002.png",
+              "walking/animations/Walking/south/frame_003.png",
+              "walking/animations/Walking/south/frame_004.png",
+              "walking/animations/Walking/south/frame_005.png"
+            ],
+            "west": [
+              "walking/animations/Walking/west/frame_000.png",
+              "walking/animations/Walking/west/frame_001.png",
+              "walking/animations/Walking/west/frame_002.png",
+              "walking/animations/Walking/west/frame_003.png",
+              "walking/animations/Walking/west/frame_004.png",
+              "walking/animations/Walking/west/frame_005.png"
+            ],
+            "east": [
+              "walking/animations/Walking/east/frame_000.png",
+              "walking/animations/Walking/east/frame_001.png",
+              "walking/animations/Walking/east/frame_002.png",
+              "walking/animations/Walking/east/frame_003.png",
+              "walking/animations/Walking/east/frame_004.png",
+              "walking/animations/Walking/east/frame_005.png"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "character": {
+        "id": "94780ad4-2a14-4e18-a36c-b3f74aeb1b99",
+        "name": "sleep",
+        "prompt": "\uac08\uc0c9 \ub54b\uc740 \uc591\uac08\ub798 \uba38\ub9ac\uc5d0 \ub178\ub780\uc0c9 \ub208. \ub9c8\ub140\ubaa8\uc790\ub97c \uc4f0\uace0\uc788\ub294 \uaf2c\ub9c8 \ub9c8\ub140. \ubaa8\uc790 \ub05d\uc5d0\ub294 \ub178\ub780 \ubc29\uc6b8\uc774 \ub2ec\ub838\uace0 \uc637\uc740 \uc804\ubc18\uc801\uc73c\ub85c \ub178\ub780 \uacc4\uc5f4\uc784. 4\ubc29\ud5a5 \uc6c0\uc9c1\uc784\uc774 \uc788\uc74c",
+        "size": {
+          "width": 32,
+          "height": 32
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "high top-down",
+        "created_at": "2026-12-01T01:46:13.437631+00:00"
+      },
+      "folder": "sleep",
+      "frames": {
+        "rotations": {
+          "south": "sleep/rotations/south.png",
+          "south-east": "sleep/rotations/south-east.png",
+          "east": "sleep/rotations/east.png",
+          "north-east": "sleep/rotations/north-east.png",
+          "north": "sleep/rotations/north.png",
+          "north-west": "sleep/rotations/north-west.png",
+          "west": "sleep/rotations/west.png",
+          "south-west": "sleep/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-01T01:59:17.938404"
+}
