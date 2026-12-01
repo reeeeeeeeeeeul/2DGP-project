@@ -32,6 +32,11 @@ CAULDRON_PATH = (
     / "Workshops"
     / "cauldron_purple_anim_6f.png"
 )
+# Height of the liquid's surface above the bottom of the frame, in sprite pixels.
+CAULDRON_MOUTH_Y = 20
+SHAKE_TIME = 0.45
+SHAKE_PERIOD = 0.05
+SHAKE_DISTANCE = 2
 # Light, middle, and dark liquid colors in the cauldron sprite (the steam
 # uses them too).
 SPRITE_LIQUID_COLORS = ((232, 138, 194), (143, 79, 168), (90, 47, 110))
@@ -76,6 +81,7 @@ class Cauldron:
         ]
         # The potion brewing now, or None for the plain liquid.
         self.potion: int | None = None
+        self._shake_timer = 0.0
         self.frame_width = CAULDRON_FRAME_SIZE
         self.frame_index = 0
         self.frame_timer = 0.0
@@ -92,7 +98,12 @@ class Cauldron:
             CAULDRON_COLLISION_HEIGHT,
         )
 
+    def shake(self) -> None:
+        """Rattle the pot for a moment (when a potion goes wrong)."""
+        self._shake_timer = SHAKE_TIME
+
     def update(self, delta_time: float) -> None:
+        self._shake_timer = max(self._shake_timer - delta_time, 0.0)
         self.frame_timer += delta_time
         while self.frame_timer >= CAULDRON_FRAME_DURATION:
             self.frame_timer -= CAULDRON_FRAME_DURATION
@@ -100,10 +111,20 @@ class Cauldron:
 
     def draw(self, camera: Camera) -> None:
         image = self.image if self.potion is None else self._potion_images[self.potion]
+        area = self.rect
+        if self._shake_timer > 0:
+            # Jump between left and right, a whole art pixel at a time.
+            side = 1 if int(self._shake_timer / SHAKE_PERIOD) % 2 else -1
+            area = Rect(area.left + side * SHAKE_DISTANCE, area.bottom, area.width, area.height)
         image.clip_draw_to_origin(
             self.frame_index * CAULDRON_FRAME_SIZE,
             0,
             CAULDRON_FRAME_SIZE,
             CAULDRON_FRAME_SIZE,
-            *camera.sprite_area(self.rect),
+            *camera.sprite_area(area),
         )
+
+    @property
+    def mouth(self) -> tuple[float, float]:
+        """World position of the middle of the liquid's surface."""
+        return self.rect.centerx, self.rect.bottom + CAULDRON_MOUTH_Y * CAULDRON_SCALE

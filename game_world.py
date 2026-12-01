@@ -8,9 +8,11 @@ from camera import Camera
 from character import Character
 from customer import PATIENCE, Customer
 from decoration import ART_PIXEL
+from effects import Effects
 from carried_items import ICON_PIXEL, Potion, draw_icon
 from interactable import Carried, IngredientSource, Interactable
 from map import PLAYER_START, RIBBON_ROUND, WorkshopMap
+from recipes import FAILED_POTION, liquid_shades
 from rect import Rect
 
 
@@ -74,6 +76,7 @@ class GameWorld:
         self.lives = MAX_LIVES
         self._game_over_timer = GAME_OVER_DELAY
         self.held_item: Carried | None = None
+        self.effects = Effects()
         self.focused: Interactable | None = None
 
     def handle_event(self, event: pico2d.Event) -> None:
@@ -88,7 +91,21 @@ class GameWorld:
         if self.focused is self.workshop_map.ribbon_station:
             self.wants_ribbon_picker = True
             return
+        cauldron = self.workshop_map.cauldron
+        brewing_before = cauldron.potion
         self.held_item = self.focused.use(self.held_item)
+        if brewing_before is None and cauldron.potion is not None:
+            self._show_brew_effect(cauldron.potion)
+
+    def _show_brew_effect(self, potion: int) -> None:
+        """Sparkle when a potion comes out right; black smoke when it fails."""
+        cauldron = self.workshop_map.cauldron
+        x, y = cauldron.mouth
+        if potion == FAILED_POTION:
+            self.effects.brew_failure(x, y)
+            cauldron.shake()
+        else:
+            self.effects.brew_success(x, y, liquid_shades(potion))
 
     def tie_ribbon(self, color: str) -> None:
         """Tie a ribbon of the chosen color around the held potion."""
@@ -130,6 +147,7 @@ class GameWorld:
 
     def update(self, delta_time: float) -> None:
         self.workshop_map.update(delta_time)
+        self.effects.update(delta_time)
         self.character.update(
             delta_time,
             self.workshop_map.rect,
@@ -195,6 +213,7 @@ class GameWorld:
             filled=True,
         )
         self.workshop_map.draw(self.camera, [self.character], self.focused)
+        self.effects.draw(self.camera)
         self.workshop_map.draw_foreground(self.camera, self.focused)
         for customer in reversed(self._customers()):
             customer.draw(self.camera)
