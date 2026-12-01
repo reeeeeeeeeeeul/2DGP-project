@@ -11,6 +11,7 @@ from character import PLAYER_SIZE
 from customer_skins import SKIN_SPECS, CustomerSkin
 from carried_items import ICON_PIXEL, Potion
 from decoration import ART_PIXEL, CUSTOM_ROOT
+from patience_bubble import bubble_frame
 from recipes import POTION_FRAME_SIZE, POTION_SHEET_PATH, RECIPES
 from rect import Rect
 
@@ -23,12 +24,20 @@ ORDER_BUBBLE_PATH = CUSTOM_ROOT / "order_bubble.png"
 ORDER_POTION_CENTER = (10, 14)
 HEART_PATH = UI_ROOT / "Emotes" / "emote_heart.png"
 ANGRY_PATH = UI_ROOT / "Emotes" / "emote_angry.png"
+# Shown instead of the heart when the right potion comes at the last moment.
+SMILE_PATH = CUSTOM_ROOT / "emote_smile.png"
 BUBBLE_GAP = 2
 # How far left of the head each bubble's left edge is, so its tail points
 # down at the head. The order bubble's tail is at its bottom-right (keeping
 # the bubble clear of the counter bell); the emotes' tails are bottom-left.
 ORDER_BUBBLE_OFFSET_X = 37
 EMOTE_OFFSET_X = 6
+# Seconds a customer waits at the counter before leaving angry.
+PATIENCE = 20.0
+# In the last seconds the bubble turns a stronger red and shakes.
+URGENT_TIME = 5.0
+SHAKE_PERIOD = 0.08
+SHAKE_DISTANCE = ART_PIXEL
 
 
 class Customer:
@@ -61,13 +70,15 @@ class Customer:
         self._exit_x = map_rect.left - PLAYER_SIZE
         self.received = None
         self.is_satisfied = False
+        # Got the right potion with time to spare (and left with a heart).
+        self.is_delighted = False
         self.is_leaving = False
         self.is_gone = False
         # A new customer never repeats the order of the one before.
         self.order = random.choice(
             [potion for potion in range(len(RECIPES)) if potion != previous_order]
         )
-        self.bubble_image = pico2d.load_image(str(ORDER_BUBBLE_PATH))
+        self.time_left = PATIENCE
         self.potion_sheet = pico2d.load_image(str(POTION_SHEET_PATH))
         self.reaction_image = None
         self.is_arrived = False
@@ -90,8 +101,16 @@ class Customer:
                 self._animation = self.skin.waiting
                 self._animation.restart()
             self.is_arrived = True
+            self.time_left = max(self.time_left - delta_time, 0.0)
+            if self.time_left == 0:
+                # Waited too long: storm out as if given the wrong potion.
+                self.receive(None)
 
         self._animation.update(delta_time)
+
+    @property
+    def is_urgent(self) -> bool:
+        return self.is_waiting and self.time_left <= URGENT_TIME
 
     @property
     def is_waiting(self) -> bool:
@@ -102,9 +121,14 @@ class Customer:
         """Take a potion, react to it, and start walking out to the left."""
         self.received = item
         self.is_satisfied = isinstance(item, Potion) and item.potion == self.order
-        self.reaction_image = pico2d.load_image(
-            str(HEART_PATH if self.is_satisfied else ANGRY_PATH)
-        )
+        self.is_delighted = self.is_satisfied and self.time_left > URGENT_TIME
+        if not self.is_satisfied:
+            reaction = ANGRY_PATH
+        elif self.time_left <= URGENT_TIME:
+            reaction = SMILE_PATH  # Right potion, but it was a close call.
+        else:
+            reaction = HEART_PATH  # Delighted.
+        self.reaction_image = pico2d.load_image(str(reaction))
         self.is_leaving = True
         self._path = [(self._exit_x, self.rect.bottom)]
         self._path_index = 0
@@ -123,11 +147,17 @@ class Customer:
         elif self.reaction_image is not None:
             self._draw_bubble(camera, self.reaction_image, EMOTE_OFFSET_X)
 
-    def _draw_bubble(self, camera: Camera, image: pico2d.Image, offset_x: float) -> Rect:
+    def _draw_bubble(
+        self,
+        camera: Camera,
+        image: pico2d.Image,
+        offset_x: float,
+        shake: float = 0.0,
+    ) -> Rect:
         """Draw a speech bubble image above the head and return its area."""
         width, height = image.w * ART_PIXEL, image.h * ART_PIXEL
         area = Rect(
-            self.rect.centerx - offset_x,
+            self.rect.centerx - offset_x + shake,
             self.head_top + BUBBLE_GAP,
             width,
             height,
@@ -136,8 +166,19 @@ class Customer:
         return area
 
     def _draw_order(self, camera: Camera) -> None:
-        """Draw the bubble with the ordered potion inside it."""
-        bubble = self._draw_bubble(camera, self.bubble_image, ORDER_BUBBLE_OFFSET_X)
+        """Draw the bubble with the ordered potion inside it.
+
+        The bubble fills with red clockwise as the waiting time is used up.
+        """
+        image = bubble_frame(
+            ORDER_BUBBLE_PATH, 1.0 - self.time_left / PATIENCE, self.is_urgent
+        )
+        shake = 0.0
+        if self.is_urgent:
+            # Jump from side to side to look impatient.
+            phase = int(self.time_left / SHAKE_PERIOD) % 2
+            shake = SHAKE_DISTANCE if phase else -SHAKE_DISTANCE
+        bubble = self._draw_bubble(camera, image, ORDER_BUBBLE_OFFSET_X, shake)
         size = POTION_FRAME_SIZE * ICON_PIXEL
         center_x, center_y = ORDER_POTION_CENTER
         self.potion_sheet.clip_draw_to_origin(

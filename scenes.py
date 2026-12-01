@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pico2d
 
-from game_world import MAX_LIVES, GameWorld
+from game_world import CUSTOMERS_PER_ROUND, MAX_LIVES, GameWorld
 from settings import VOLUME_STEPS, Settings
 from ui import (
     CONFIRM_KEYS,
@@ -39,6 +39,10 @@ HEART_SPACING = 3
 # A heart that was just lost blinks for this long.
 HEART_BLINK_TIME = 1.0
 HEART_BLINK_PERIOD = 0.15
+COUNTER_SPACING = 3  # UI pixels between the counters on the right.
+# The round title shows for this many seconds, fading in and out.
+ROUND_TITLE_TIME = 2.5
+ROUND_TITLE_FADE = 0.4
 TEXT_FADED = (196, 170, 140)  # The option that is not chosen.
 
 
@@ -136,6 +140,8 @@ class GameScene(Scene):
         self.world = GameWorld(app.width, app.height)
         self._shown_lives = self.world.lives
         self._blink_timer = 0.0
+        self.round = 1
+        self._round_title_timer = ROUND_TITLE_TIME
 
     def handle_event(self, event: pico2d.Event) -> None:
         if is_key(event, pico2d.SDLK_ESCAPE):
@@ -154,12 +160,61 @@ class GameScene(Scene):
             self._blink_timer = HEART_BLINK_TIME
         self._shown_lives = self.world.lives
         self._blink_timer = max(self._blink_timer - delta_time, 0.0)
+        self._round_title_timer = max(self._round_title_timer - delta_time, 0.0)
         if self.world.is_game_over:
-            self.app.push(GameOverScene(self.app))
+            self.app.push(ResultScene(self.app, "게임 오버", "화난 손님이 너무 많았어요..."))
+        elif self.world.is_round_clear:
+            self.app.push(ResultScene(
+                self.app, "라운드 클리어!", f"손님 {CUSTOMERS_PER_ROUND}명을 모두 맞이했어요!"
+            ))
 
     def draw(self) -> None:
         self.world.draw()
         self._draw_lives()
+        self._draw_counters()
+        self._draw_round_title()
+
+    def _draw_counters(self) -> None:
+        """Show customers still to come and delighted customers, top-right."""
+        style = self.app.style
+        # Same height and margin as the hearts on the left.
+        height = style.heart_full.h * style.scale * HEART_SCALE
+        width = style.px(72)
+        top = self.app.height - style.px(HEART_MARGIN)
+        rows = (
+            ("남은 손님", self.world.customers_left),
+            ("대만족 손님", self.world.delighted_count),
+        )
+        for label, value in rows:
+            box = Box(self.app.width - style.px(HEART_MARGIN) - width, top - height, width, height)
+            style.panel.draw(box, style.scale)
+            # The panel's darker bottom edge takes a few rows, so center above it.
+            centery = box.y + style.px(2) + (box.h - style.px(2)) / 2
+            style.text.draw(label, box.x + style.px(7), centery, style.small_font_size,
+                            TEXT_MUTED, align="left")
+            style.text.draw(str(value), box.x + box.w - style.px(8), centery,
+                            style.font_size, TEXT_DARK, align="right")
+            top -= height + style.px(COUNTER_SPACING)
+
+    def _draw_round_title(self) -> None:
+        """Fade a "1라운드" banner in and out over the middle of the screen."""
+        if self._round_title_timer <= 0:
+            return
+        elapsed = ROUND_TITLE_TIME - self._round_title_timer
+        alpha = min(
+            1.0,
+            elapsed / ROUND_TITLE_FADE,
+            self._round_title_timer / ROUND_TITLE_FADE,
+        )
+        style = self.app.style
+        text = f"{self.round}라운드"
+        size = style.px(16)
+        centerx, centery = self.app.width / 2, self.app.height * 0.6
+        banner = style.title_banner
+        banner.opacify(alpha)
+        face = style.draw_banner(centerx, centery, style.text.width(text, size) + style.px(48), 2)
+        banner.opacify(1.0)
+        style.text.draw(text, centerx, face.centery, size, TEXT_DARK, alpha=alpha)
 
     def _draw_lives(self) -> None:
         """Draw a full heart per life left and empty hearts for lost lives."""
@@ -236,13 +291,14 @@ class PauseScene(Scene):
         self.menu.draw(self.app.style)
 
 
-class GameOverScene(Scene):
-    """Shown when every life is lost; the game behind it stays frozen."""
+class ResultScene(Scene):
+    """Shown when the round ends (cleared or lost); the game behind it freezes."""
 
     is_overlay = True
 
-    def __init__(self, app) -> None:
+    def __init__(self, app, title: str, message: str) -> None:
         super().__init__(app)
+        self.message = message
         style = app.style
         width, height = style.px(88), style.px(22)
         self.menu = ButtonMenu([
@@ -250,7 +306,7 @@ class GameOverScene(Scene):
             Button("타이틀로", lambda: app.change(TitleScene(app)), width, height),
             Button("게임 종료", app.quit, width, height),
         ])
-        self.panel = MenuPanel(style, style.px(128), style.px(124), "게임 오버")
+        self.panel = MenuPanel(style, style.px(128), style.px(124), title)
         self.message_y = self.panel.title_y - style.px(19)
         self.menu.layout(self.panel.box.centerx, self.message_y - style.px(9), style.px(5))
 
@@ -264,7 +320,7 @@ class GameOverScene(Scene):
         style = self.app.style
         self.panel.draw()
         style.text.draw(
-            "화난 손님이 너무 많았어요...",
+            self.message,
             self.panel.box.centerx,
             self.message_y,
             style.small_font_size,

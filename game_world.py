@@ -22,6 +22,7 @@ INGREDIENT_SPACING = 2
 HELD_ITEM_GAP = 4
 CAULDRON_CONTENTS_GAP = 2
 MAX_LIVES = 3
+CUSTOMERS_PER_ROUND = 10
 # Seconds between losing the last life and the game over screen, so the
 # player sees the last customer storm out.
 GAME_OVER_DELAY = 1.5
@@ -49,8 +50,15 @@ class GameWorld:
         )
         self.character = Character(self.workshop_map.rect)
         self.character.rect.left, self.character.rect.bottom = PLAYER_START
-        self.customer = Customer(self.workshop_map.rect)
+        # The customer at the counter or walking to it; None once the round's
+        # customers have all come.
+        self.customer: Customer | None = Customer(self.workshop_map.rect)
         self.workshop_map.bell.customer = self.customer
+        # Customers still to be served this round, counting the one in line.
+        # Each one counts down when they leave, happy or not.
+        self.customers_left = CUSTOMERS_PER_ROUND
+        # Customers who left with a heart this round.
+        self.delighted_count = 0
         # Customers who got their order and are walking out.
         self.leaving_customers: list[Customer] = []
         # A life is lost each time a customer leaves angry.
@@ -101,13 +109,13 @@ class GameWorld:
             self.workshop_map.rect,
             self.workshop_map.collision_rects,
         )
-        for customer in [self.customer, *self.leaving_customers]:
+        for customer in self._customers():
             customer.update(
                 delta_time,
                 self.workshop_map.rect,
                 self.workshop_map.collision_rects,
             )
-        if self.customer.is_leaving:
+        if self.customer is not None and self.customer.is_leaving:
             self._next_customer()
         self.leaving_customers = [
             customer for customer in self.leaving_customers if not customer.is_gone
@@ -121,15 +129,35 @@ class GameWorld:
         """Whether every life is lost and the last customer has stormed off."""
         return self.lives == 0 and self._game_over_timer <= 0
 
+    @property
+    def is_round_clear(self) -> bool:
+        """Whether every customer of the round has come and left."""
+        return (
+            self.lives > 0
+            and self.customers_left == 0
+            and not self.leaving_customers
+        )
+
+    def _customers(self) -> list[Customer]:
+        """Everyone in the shop: the one in line and those walking out."""
+        line = [] if self.customer is None else [self.customer]
+        return line + self.leaving_customers
+
     def _next_customer(self) -> None:
         """Send the served customer out and let a new one in from the right."""
-        if not self.customer.is_satisfied:
+        served = self.customer
+        if not served.is_satisfied:
             self.lives = max(self.lives - 1, 0)
-        self.leaving_customers.append(self.customer)
-        self.customer = Customer(
-            self.workshop_map.rect,
-            previous_order=self.customer.order,
-        )
+        if served.is_delighted:
+            self.delighted_count += 1
+        self.customers_left -= 1
+        self.leaving_customers.append(served)
+        self.customer = None
+        if self.customers_left > 0:
+            self.customer = Customer(
+                self.workshop_map.rect,
+                previous_order=served.order,
+            )
         self.workshop_map.bell.customer = self.customer
 
     def draw(self) -> None:
@@ -144,7 +172,7 @@ class GameWorld:
         )
         self.workshop_map.draw(self.camera, [self.character], self.focused)
         self.workshop_map.draw_foreground(self.camera, self.focused)
-        for customer in [*self.leaving_customers, self.customer]:
+        for customer in reversed(self._customers()):
             customer.draw(self.camera)
         self.workshop_map.draw_border(self.camera)
         self._draw_cauldron_contents()
