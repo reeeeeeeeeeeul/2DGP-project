@@ -32,7 +32,8 @@ class Decoration:
         start_frame: int = 0,
         root: Path = INTERIOR_ROOT,
     ) -> None:
-        self.image = pico2d.load_image(str(root / relative_path))
+        self.path = root / relative_path
+        self.image = pico2d.load_image(str(self.path))
         self.frame_count = frame_count
         self.frame_duration = frame_duration
         self.frame_width = self.image.w // frame_count

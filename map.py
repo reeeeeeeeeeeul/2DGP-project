@@ -6,6 +6,7 @@ from camera import Camera
 from cauldron import Cauldron
 from character import PLAYER_SIZE
 from decoration import ART_PIXEL, CUSTOM_ROOT, INTERIOR_ROOT, Decoration
+from interactable import Interactable
 from long_table import LongTable
 from rect import Rect
 
@@ -98,11 +99,30 @@ class WorkshopMap:
             Decoration("01_Interior_Tiles/Rugs/Fixed/rug_green_64x48.png", 48, 54),
             Decoration("01_Interior_Tiles/Door_Mats/door_mat_green.png", 72, 0),
         ]
+        # Ingredient sources: barrels along the left wall and the flower boxes
+        # on either side of the cauldron.
+        barrels = [
+            Decoration("03_Furniture/Shops/barrel_flowers.png", 0, 94),
+            Decoration("03_Furniture/Shops/barrel_apples.png", 0, 80),
+            Decoration("03_Furniture/Shops/barrel_pears.png", 0, 66),
+            Decoration("03_Furniture/Shops/barrel_carrots.png", 0, 52),
+        ]
+        red_flower_box = Decoration("04_Lights_Decor/Wall_Decor/flower_box_red.png", 48, 131)
+        blue_flower_box = Decoration("04_Lights_Decor/Wall_Decor/flower_box_blue.png", 96, 131)
+        self.interactables = [
+            Interactable("violet", barrels[0], (143, 79, 168)),
+            Interactable("apple", barrels[1], (217, 74, 74)),
+            Interactable("pear", barrels[2], (79, 163, 79)),
+            Interactable("carrot", barrels[3], (232, 162, 58)),
+            Interactable("red_flower", red_flower_box, (232, 138, 194)),
+            Interactable("blue_flower", blue_flower_box, (47, 127, 196)),
+        ]
+
         self.wall_decor = [
             Decoration("02_Walls_Doors/Extras/window_curtains_green_night.png", 48, 140),
             Decoration("02_Walls_Doors/Extras/window_curtains_green_night.png", 96, 140),
-            Decoration("04_Lights_Decor/Wall_Decor/flower_box_red.png", 48, 131),
-            Decoration("04_Lights_Decor/Wall_Decor/flower_box_blue.png", 96, 131),
+            red_flower_box,
+            blue_flower_box,
             Decoration("03_Furniture/Workshops/herb_drying_rack.png", 64, 143),
             Decoration("04_Lights_Decor/Wall_Decor/herbs_bundle_green.png", 32, 148),
             Decoration("04_Lights_Decor/Wall_Decor/garlic_bundle.png", 112, 148),
@@ -114,11 +134,7 @@ class WorkshopMap:
             Decoration("03_Furniture/Workshops/alchemy_table_anim_4f.png", 112, 120, 4, 0.3),
             Decoration("03_Furniture/Witch_Hut/owl_perch_anim_4f.png", 144, 118, 4, 0.5),
             LongTable(136, 40, 24, 78),
-            # Ingredient barrels lined up along the left wall.
-            Decoration("03_Furniture/Shops/barrel_flowers.png", 0, 94),
-            Decoration("03_Furniture/Shops/barrel_apples.png", 0, 80),
-            Decoration("03_Furniture/Shops/barrel_pears.png", 0, 66),
-            Decoration("03_Furniture/Shops/barrel_carrots.png", 0, 52),
+            *barrels,
         ]
         # Empty bottles at the far end of the long table, ribbons at the near end.
         self.table_items = [
@@ -180,21 +196,29 @@ class WorkshopMap:
         """The floor line where the two-tile-tall rear wall begins."""
         return self.rect.top - TILE_SIZE * 2
 
-    def draw(self, camera: Camera) -> None:
+    def draw(self, camera: Camera, focused: Interactable | None = None) -> None:
+        """Draw the room; the focused object gets a white outline."""
         self._draw_floor(camera)
         for rug in self.rugs:
             rug.draw(camera)
         self._draw_wall(camera)
         for item in self.wall_decor:
-            item.draw(camera)
+            self._draw_item(camera, item, focused)
         # Higher items stand further back, so draw them first.
         for item in sorted(
             [*self.furniture, self.cauldron],
             key=lambda item: -item.rect.bottom,
         ):
-            item.draw(camera)
+            self._draw_item(camera, item, focused)
         for item in self.table_items:
             item.draw(camera)
+
+    @staticmethod
+    def _draw_item(camera: Camera, item, focused: Interactable | None) -> None:
+        # The outline goes first so neighbors drawn later still overlap it.
+        if focused is not None and item is focused.decoration:
+            focused.draw_outline(camera)
+        item.draw(camera)
 
     def draw_foreground(self, camera: Camera) -> None:
         for piece in self.counter:
