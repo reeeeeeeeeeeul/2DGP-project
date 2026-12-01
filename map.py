@@ -222,7 +222,8 @@ class WorkshopMap:
         )
         # From round 2, books and odds and ends lie about on the floor.
         self.clutter = _floor_clutter(round_number)
-        self.collision_rects.extend(pile.collision_rect for pile in self.clutter)
+        # Floor clutter only blocks the player's feet.
+        self.footprints = [pile.footprint for pile in self.clutter]
 
         self._animated = [
             self.cauldron,

@@ -13,6 +13,8 @@ from rect import Rect
 PLAYER_SIZE = 32
 PLAYER_SPEED = 120
 SLEEP_DELAY = 5.0
+# Height of the strip at the bottom of the player's box that footprints block.
+FEET_HEIGHT = 4
 IDLE_FRAME_DURATION = 0.2
 WALK_FRAME_DURATION = 0.1
 MOVEMENT_KEYS = {
@@ -57,7 +59,13 @@ class Character:
         delta_time: float,
         map_rect: Rect,
         collision_rects: list[Rect],
+        footprints: list[Rect] = (),
     ) -> None:
+        """Move with the keys held.
+
+        collision_rects block the player's whole box; footprints (small
+        things on the floor) only block the player's feet.
+        """
         direction_x, direction_y = self._get_direction()
         is_moving = direction_x != 0 or direction_y != 0
         if is_moving:
@@ -68,6 +76,7 @@ class Character:
                 direction_x * distance,
                 direction_y * distance,
                 collision_rects,
+                footprints,
             )
         else:
             self._inactive_time += delta_time
@@ -121,6 +130,7 @@ class Character:
         move_x: float,
         move_y: float,
         collision_rects: list[Rect],
+        footprints: list[Rect] = (),
     ) -> None:
         self.rect.left += move_x
         for wall in collision_rects:
@@ -129,6 +139,12 @@ class Character:
                     self.rect.right = wall.left
                 elif move_x < 0:
                     self.rect.left = wall.right
+        for footprint in footprints:
+            if self._feet.collides(footprint):
+                if move_x > 0:
+                    self.rect.right = footprint.left
+                elif move_x < 0:
+                    self.rect.left = footprint.right
 
         self.rect.bottom += move_y
         for wall in collision_rects:
@@ -137,3 +153,14 @@ class Character:
                     self.rect.top = wall.bottom
                 elif move_y < 0:
                     self.rect.bottom = wall.top
+        for footprint in footprints:
+            if self._feet.collides(footprint):
+                if move_y > 0:
+                    self.rect.bottom = footprint.bottom - FEET_HEIGHT
+                elif move_y < 0:
+                    self.rect.bottom = footprint.top
+
+    @property
+    def _feet(self) -> Rect:
+        """The strip at the bottom of the player's box where the feet are."""
+        return Rect(self.rect.left, self.rect.bottom, self.rect.width, FEET_HEIGHT)

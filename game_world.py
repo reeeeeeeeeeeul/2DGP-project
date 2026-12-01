@@ -132,6 +132,7 @@ class GameWorld:
             delta_time,
             self.workshop_map.rect,
             self.workshop_map.collision_rects,
+            self.workshop_map.footprints,
         )
         for customer in self._customers():
             customer.update(

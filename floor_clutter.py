@@ -1,20 +1,20 @@
 """Piles of books and odds and ends left on the floor to get in the way."""
 
 from camera import Camera
-from character import PLAYER_SIZE
+from character import FEET_HEIGHT
 from decoration import Decoration
 from rect import Rect
 
 
-# The player's whole sprite collides, so a pile blocks the feet from a little
-# in front of its base up to this far behind the base (world units).
-FEET_GAP_FRONT = 6
-FEET_GAP_BACK = 4
+# A pile blocks the player's feet (not the whole sprite) from a little in
+# front of its base to part of the way up its picture, as seen from above
+# the floor is only the lower part of it (world units).
+FEET_GAP_FRONT = 4
+FLOOR_DEPTH_SHARE = 0.7
+# Tall things (like a potted fern) only block where they stand on the floor.
+MAX_FLOOR_DEPTH = 18
 # Narrower than the pile, as the player sprite is narrower than its box.
-SIDE_INSET = 8
-# Tall things (like a potted fern) only block where they stand on the floor,
-# so the player can walk close behind them; this is that depth at most.
-MAX_FLOOR_DEPTH = 20
+SIDE_INSET = 10
 
 
 class FloorClutter:
@@ -27,17 +27,15 @@ class FloorClutter:
         right = max(item.rect.right for item in items)
         top = max(item.rect.top for item in items)
         self.rect = Rect(left, bottom, right - left, top - bottom)
-        # The player's feet stop just in front of the pile and can stand a
-        # little way into its back, so they can pass close behind it. A box
-        # blocks feet from (its bottom - PLAYER_SIZE) up to its top; low piles
-        # get the smallest box, which blocks a bit more than their depth.
-        feet_low = bottom - FEET_GAP_FRONT
-        feet_high = min(top - FEET_GAP_BACK, bottom + MAX_FLOOR_DEPTH)
-        self.collision_rect = Rect(
+        # The floor area the pile stands on; it blocks only the player's feet.
+        # Feet are blocked from (footprint bottom - FEET_HEIGHT) to its top.
+        depth = min(self.rect.height * FLOOR_DEPTH_SHARE, MAX_FLOOR_DEPTH)
+        footprint_bottom = bottom - FEET_GAP_FRONT + FEET_HEIGHT
+        self.footprint = Rect(
             left + SIDE_INSET,
-            feet_low + PLAYER_SIZE,
+            footprint_bottom,
             self.rect.width - SIDE_INSET * 2,
-            max(feet_high - feet_low - PLAYER_SIZE, 1),
+            bottom + depth - footprint_bottom,
         )
 
     def update(self, delta_time: float) -> None:
