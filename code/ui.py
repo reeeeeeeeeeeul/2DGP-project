@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pico2d
 
+import sounds
 from decoration import CUSTOM_ROOT, RESOURCE_ROOT
 
 
@@ -310,15 +311,15 @@ class ButtonMenu:
         if self._pressed is not None:
             return
         if is_key(event, *UP_KEYS):
-            self.selected = (self.selected - 1) % len(self.buttons)
+            self._select((self.selected - 1) % len(self.buttons))
         elif is_key(event, *DOWN_KEYS):
-            self.selected = (self.selected + 1) % len(self.buttons)
+            self._select((self.selected + 1) % len(self.buttons))
         elif is_key(event, *CONFIRM_KEYS):
             self._press(self.buttons[self.selected])
         elif event.type == pico2d.SDL_MOUSEMOTION:
             hit = self._hit(event)
             if hit is not None:
-                self.selected = self.buttons.index(hit)
+                self._select(self.buttons.index(hit))
         elif event.type == pico2d.SDL_MOUSEBUTTONDOWN and event.button == pico2d.SDL_BUTTON_LEFT:
             self._mouse_down_on = self._hit(event)
         elif event.type == pico2d.SDL_MOUSEBUTTONUP and event.button == pico2d.SDL_BUTTON_LEFT:
@@ -335,9 +336,15 @@ class ButtonMenu:
                 return button
         return None
 
+    def _select(self, index: int) -> None:
+        if index != self.selected and len(self.buttons) > 1:
+            sounds.play("ui_move")
+        self.selected = index
+
     def _press(self, button: Button) -> None:
         self._pressed = button
         self._press_timer = self.PRESS_TIME
+        sounds.play("ui_confirm")
 
     def update(self, delta_time: float) -> None:
         if self._pressed is None:

@@ -3,6 +3,7 @@
 
 import pico2d
 
+import sounds
 from carried_items import Potion, bow_image
 from decoration import RESOURCE_ROOT
 from game_world import CUSTOMERS_PER_ROUND, INTERACT_KEYS, MAX_LIVES, GameWorld
@@ -162,6 +163,7 @@ class GameScene(Scene):
         self._shown_lives = self.world.lives
         self._blink_timer = 0.0
         self._round_title_timer = ROUND_TITLE_TIME
+        sounds.play("round_start")
 
     def handle_event(self, event: pico2d.Event) -> None:
         if is_key(event, pico2d.SDLK_ESCAPE):
@@ -194,12 +196,14 @@ class GameScene(Scene):
             self.world.wants_ribbon_picker = False
             self.app.push(RibbonPickerScene(self.app, self))
         if self.world.is_game_over:
+            sounds.play("game_over")
             self.app.push(ResultScene(self.app, "게임 오버", ["화난 손님이 너무 많았어요..."]))
         elif self.world.is_round_clear:
             self.round_results.append(self.world.delighted_count)
             if self.round < FINAL_ROUND:
                 self._start_round(self.round + 1)
             else:
+                sounds.play("clear")
                 self.app.push(ResultScene(self.app, "모든 라운드 클리어!", self._result_lines()))
 
     def _result_lines(self) -> list[str]:
@@ -393,6 +397,7 @@ class RibbonPickerScene(Scene):
         elif is_key(event, pico2d.SDLK_SPACE):
             # Stop on a color, or start again after stopping.
             self.chosen = self._color_at_marker() if self.chosen is None else None
+            sounds.play("tick")
         elif is_key(event, *INTERACT_KEYS) and self.chosen is not None:
             self.world.tie_ribbon(self.chosen)
             self.app.pop()
@@ -582,13 +587,17 @@ class SettingsScene(Scene):
             self._close()
         elif is_key(event, *UP_KEYS):
             self.selected = (self.selected - 1) % len(self.rows)
+            sounds.play("ui_move")
         elif is_key(event, *DOWN_KEYS):
             self.selected = (self.selected + 1) % len(self.rows)
+            sounds.play("ui_move")
         elif is_key(event, *LEFT_KEYS, *RIGHT_KEYS):
             amount = -1 if event.key in LEFT_KEYS else 1
             if current in ("music", "effects"):
                 getattr(self, current).step(amount)
                 self._sync()
+                # Also lets the player hear the new effect volume.
+                sounds.play("ui_move")
             elif current == "fullscreen":
                 # Left picks "켜기" and right picks "끄기", as they are laid out.
                 self._set_fullscreen(event.key in LEFT_KEYS)
@@ -612,6 +621,7 @@ class SettingsScene(Scene):
                 self._dragging = getattr(self, row)
                 self._dragging.set_from_x(x, style)
                 self._sync()
+                sounds.play("ui_move")
             elif row == "fullscreen":
                 for value, option in self.fullscreen_options.items():
                     if option.contains(x, y):
@@ -619,6 +629,8 @@ class SettingsScene(Scene):
             elif row == "back":
                 self.back_menu.handle_event(event)
         elif event.type == pico2d.SDL_MOUSEBUTTONUP and event.button == pico2d.SDL_BUTTON_LEFT:
+            if self._dragging is not None:
+                sounds.play("ui_move")
             self._dragging = None
             self.back_menu.handle_event(event)
 

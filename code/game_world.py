@@ -9,8 +9,16 @@ from character import Character
 from customer import PATIENCE, Customer
 from decoration import ART_PIXEL
 from effects import Effects
-from carried_items import ICON_PIXEL, Potion, draw_icon
-from interactable import Carried, IngredientSource, Interactable
+import sounds
+from carried_items import ICON_PIXEL, EmptyBottle, Potion, draw_icon
+from interactable import (
+    Carried,
+    DeliveryBell,
+    Disposal,
+    IngredientInput,
+    IngredientSource,
+    Interactable,
+)
 from map import PLAYER_START, RIBBON_ROUND, WorkshopMap
 from recipes import FAILED_POTION, liquid_shades
 from rect import Rect
@@ -93,9 +101,24 @@ class GameWorld:
             return
         cauldron = self.workshop_map.cauldron
         brewing_before = cauldron.potion
+        held_before = self.held_item
         self.held_item = self.focused.use(self.held_item)
+        self._play_use_sound(self.focused, held_before)
         if brewing_before is None and cauldron.potion is not None:
             self._show_brew_effect(cauldron.potion)
+
+    def _play_use_sound(self, used: Interactable, held_before: Carried | None) -> None:
+        """Play the sound for using an object (brewing has its own sound)."""
+        if isinstance(used, DeliveryBell):
+            sounds.play("bell")  # The customer's reaction plays on top.
+        elif isinstance(used, Disposal):
+            sounds.play("trash")
+        elif isinstance(used, IngredientInput):
+            sounds.play("fill" if isinstance(held_before, EmptyBottle) else "plop")
+        elif held_before is None:
+            sounds.play("pickup")
+        else:
+            sounds.play("put_back")
 
     def _show_brew_effect(self, potion: int) -> None:
         """Sparkle when a potion comes out right; black smoke when it fails."""
@@ -104,13 +127,16 @@ class GameWorld:
         if potion == FAILED_POTION:
             self.effects.brew_failure(x, y)
             cauldron.shake()
+            sounds.play("brew_fail")
         else:
             self.effects.brew_success(x, y, liquid_shades(potion))
+            sounds.play("brew_success")
 
     def tie_ribbon(self, color: str) -> None:
         """Tie a ribbon of the chosen color around the held potion."""
         if isinstance(self.held_item, Potion):
             self.held_item.ribbon = color
+            sounds.play("ribbon")
 
     def _new_customer(self, previous_order: int | None = None) -> Customer:
         return Customer(

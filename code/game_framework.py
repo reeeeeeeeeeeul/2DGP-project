@@ -2,6 +2,7 @@
 
 import pico2d
 
+import sounds
 from settings import Settings, desktop_size
 from ui import UiStyle
 
@@ -51,6 +52,7 @@ class GameFramework:
 
         # Images must be released before their renderer is destroyed.
         self.scenes.clear()
+        sounds.release()
         del self.style
         pico2d.close_canvas()
 
@@ -84,4 +86,5 @@ class GameFramework:
         pico2d.open_canvas(width, height, sync=True)
         pico2d.hide_lattice()
         self.settings.apply_display()
+        sounds.open_channels()
         self.settings.apply_volume()

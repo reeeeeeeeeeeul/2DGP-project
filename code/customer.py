@@ -5,6 +5,7 @@ import random
 
 import pico2d
 
+import sounds
 from camera import Camera
 from character import PLAYER_SIZE
 from customer_skins import SKIN_SPECS, CustomerSkin
@@ -105,6 +106,7 @@ class Customer:
             if not self.is_arrived:
                 self._animation = self.skin.waiting
                 self._animation.restart()
+                sounds.play("arrive")
             self.is_arrived = True
             self.time_left = max(self.time_left - delta_time, 0.0)
             if self.time_left == 0:
@@ -132,11 +134,13 @@ class Customer:
         )
         self.is_delighted = self.is_satisfied and self.time_left > URGENT_TIME
         if not self.is_satisfied:
-            reaction = ANGRY_PATH
+            reaction, sound = ANGRY_PATH, "angry"
         elif self.time_left <= URGENT_TIME:
-            reaction = SMILE_PATH  # Right potion, but it was a close call.
+            # Right potion, but it was a close call.
+            reaction, sound = SMILE_PATH, "okay"
         else:
-            reaction = HEART_PATH  # Delighted.
+            reaction, sound = HEART_PATH, "happy"  # Delighted.
+        sounds.play(sound)
         self.reaction_image = pico2d.load_image(str(reaction))
         self.is_leaving = True
         self._path = [(self._exit_x, self.rect.bottom)]
