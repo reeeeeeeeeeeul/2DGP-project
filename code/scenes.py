@@ -85,6 +85,7 @@ class TitleScene(Scene):
         pico2d.SDL_SetHint(pico2d.SDL_HINT_RENDER_SCALE_QUALITY, b"1")
         self.background = pico2d.load_image(str(TITLE_BACKGROUND_PATH))
         pico2d.SDL_SetHint(pico2d.SDL_HINT_RENDER_SCALE_QUALITY, b"0")
+        sounds.play_music("title")
 
         width, height = style.px(96), style.px(22)
         self.menu = ButtonMenu([
@@ -150,6 +151,7 @@ class GameScene(Scene):
         super().__init__(app)
         # Delighted customers of each finished round, shown at the very end.
         self.round_results: list[int] = []
+        sounds.play_music("workshop")
         self._start_round(1)
 
     def _start_round(self, round_number: int) -> None:
@@ -196,6 +198,8 @@ class GameScene(Scene):
             self.world.wants_ribbon_picker = False
             self.app.push(RibbonPickerScene(self.app, self))
         if self.world.is_game_over:
+            # Stop the music so the jingle is heard; restarting brings it back.
+            sounds.stop_music()
             sounds.play("game_over")
             self.app.push(ResultScene(self.app, "게임 오버", ["화난 손님이 너무 많았어요..."]))
         elif self.world.is_round_clear:
@@ -203,6 +207,7 @@ class GameScene(Scene):
             if self.round < FINAL_ROUND:
                 self._start_round(self.round + 1)
             else:
+                sounds.stop_music()
                 sounds.play("clear")
                 self.app.push(ResultScene(self.app, "모든 라운드 클리어!", self._result_lines()))
 

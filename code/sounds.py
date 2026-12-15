@@ -33,6 +33,36 @@ def play(name: str) -> None:
         sound.play()
 
 
+_music: pico2d.pico2d.Music | None = None
+_music_name: str | None = None
+
+
+def play_music(name: str) -> None:
+    """Loop resource/sounds/<name>.wav as background music.
+
+    Keeps playing, without restarting, if that track is already on.
+    """
+    global _music, _music_name
+    if not pico2d.pico2d.audio_on or name == _music_name:
+        return
+    stop_music()
+    try:
+        _music = pico2d.load_music(str(SOUND_ROOT / f"{name}.wav"))
+    except IOError:
+        return
+    _music_name = name
+    # Playing music does not change the music volume set from the settings.
+    _music.repeat_play()
+
+
+def stop_music() -> None:
+    global _music, _music_name
+    if _music is not None:
+        _music.stop()
+    _music, _music_name = None, None
+
+
 def release() -> None:
     """Free every loaded sound (before the audio device closes)."""
+    stop_music()
     _loaded.clear()
