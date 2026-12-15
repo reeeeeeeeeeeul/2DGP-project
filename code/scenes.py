@@ -5,10 +5,10 @@ import pico2d
 
 import debug_view
 import sounds
-from carried_items import Potion, bow_image
+from carried_items import Potion
 from decoration import RESOURCE_ROOT
-from game_world import CUSTOMERS_PER_ROUND, INTERACT_KEYS, MAX_LIVES, GameWorld
-from recipes import RIBBON_COLORS, RIBBON_NAMES, RIBBON_SHADES
+from game_world import CUSTOMERS_PER_ROUND, MAX_LIVES, GameWorld
+from recipes import RIBBON_COLORS, RIBBON_SHADES
 from settings import VOLUME_STEPS, Settings
 from ui import (
     CONFIRM_KEYS,
@@ -371,10 +371,10 @@ class PauseScene(Scene):
 class RibbonPickerScene(Scene):
     """A timing game for tying a ribbon on the held potion.
 
-    A marker sweeps back and forth over a bar of the six ribbon colors.
-    Space stops it on a color; the interact key (E/Enter) then ties that
-    ribbon, or Space starts the marker again. The shop keeps running behind
-    it, so the customer's clock keeps ticking while the player plays.
+    A marker sweeps back and forth over a bar of the six ribbon colors, and
+    Space ties the ribbon under it right away. To change the ribbon, use the
+    ribbons again: the new one replaces the old. The shop keeps running
+    behind it, so the customer's clock keeps ticking while the player plays.
     """
 
     is_overlay = True
@@ -405,8 +405,6 @@ class RibbonPickerScene(Scene):
         )
         self.position = 0.0  # Marker position along the bar, 0 to 1.
         self.direction = 1
-        # The color the marker was stopped on, waiting to be confirmed.
-        self.chosen: str | None = None
 
     def _color_at_marker(self) -> str:
         index = min(int(self.position * len(RIBBON_COLORS)), len(RIBBON_COLORS) - 1)
@@ -416,20 +414,15 @@ class RibbonPickerScene(Scene):
         if is_key(event, pico2d.SDLK_ESCAPE):
             self.app.pop()
         elif is_key(event, pico2d.SDLK_SPACE):
-            # Stop on a color, or start again after stopping.
-            self.chosen = self._color_at_marker() if self.chosen is None else None
-            sounds.play("tick")
-        elif is_key(event, *INTERACT_KEYS) and self.chosen is not None:
-            self.world.tie_ribbon(self.chosen)
+            self.world.tie_ribbon(self._color_at_marker())
             self.app.pop()
 
     def update(self, delta_time: float) -> None:
-        if self.chosen is None:
-            self.position += self.direction * delta_time / self.SWEEP_TIME
-            if self.position >= 1.0:
-                self.position, self.direction = 2.0 - self.position, -1
-            elif self.position <= 0.0:
-                self.position, self.direction = -self.position, 1
+        self.position += self.direction * delta_time / self.SWEEP_TIME
+        if self.position >= 1.0:
+            self.position, self.direction = 2.0 - self.position, -1
+        elif self.position <= 0.0:
+            self.position, self.direction = -self.position, 1
         self.game.update(delta_time)
         if self.app.scenes[-1] is not self:
             return
@@ -441,12 +434,9 @@ class RibbonPickerScene(Scene):
         style = self.app.style
         self.panel.draw()
         self._draw_bar(style)
-        if self.chosen is None:
-            hint = "스페이스로 멈추기   ·   ESC 취소"
-            style.text.draw(hint, self.panel.box.centerx, self.panel.box.y + style.px(9),
-                            style.small_font_size, TEXT_MUTED)
-        else:
-            self._draw_chosen(style)
+        hint = "스페이스로 리본 묶기   ·   ESC 취소"
+        style.text.draw(hint, self.panel.box.centerx, self.panel.box.y + style.px(9),
+                        style.small_font_size, TEXT_MUTED)
 
     def _draw_bar(self, style: UiStyle) -> None:
         border = style.px(self.BORDER)
@@ -470,19 +460,6 @@ class RibbonPickerScene(Scene):
         fill_rect(Box(post.x - border, post.y - border, post.w + border * 2, post.h + border * 2),
                   OUTLINE_COLOR, 255)
         fill_rect(post, (255, 255, 255), 255)
-
-    def _draw_chosen(self, style: UiStyle) -> None:
-        """Show the bow the marker stopped on and how to confirm it."""
-        bow = bow_image(self.chosen)
-        s = style.scale * 3 // 2
-        y = self.panel.box.y + style.px(9)
-        name = f"{RIBBON_NAMES[self.chosen]} 리본   E/Enter 확정 · 스페이스 다시"
-        text_width = style.text.width(name, style.small_font_size)
-        total = bow.w * s + style.px(4) + text_width
-        left = self.panel.box.centerx - total / 2
-        bow.draw_to_origin(round(left), round(y - bow.h * s / 2), bow.w * s, bow.h * s)
-        style.text.draw(name, left + bow.w * s + style.px(4), y, style.small_font_size,
-                        TEXT_DARK, align="left")
 
 
 class ResultScene(Scene):
