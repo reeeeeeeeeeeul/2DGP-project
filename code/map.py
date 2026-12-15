@@ -401,7 +401,7 @@ CLUTTER_LAYOUTS = {
         (CHEST, 104, 32),
     ],
     3: [
-        (BOOK_PILE, 24, 56),    # below the barrels
+        (BOOK_PILE, 28, 56),    # below the barrels, leaving room to walk past
         (CHEST, 52, 74),        # left of the cauldron
         (FERN, 36, 98),         # straight below the pink flowers
         (CRATE, 108, 64),       # right of the cauldron

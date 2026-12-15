@@ -144,7 +144,7 @@ class Character:
                 elif move_x < 0:
                     self.rect.left = wall.right
         for footprint in footprints:
-            if self._feet.collides(footprint):
+            if self.feet.collides(footprint):
                 if move_x > 0:
                     self.rect.right = footprint.left
                 elif move_x < 0:
@@ -158,13 +158,13 @@ class Character:
                 elif move_y < 0:
                     self.rect.bottom = wall.top
         for footprint in footprints:
-            if self._feet.collides(footprint):
+            if self.feet.collides(footprint):
                 if move_y > 0:
                     self.rect.bottom = footprint.bottom - FEET_HEIGHT
                 elif move_y < 0:
                     self.rect.bottom = footprint.top
 
     @property
-    def _feet(self) -> Rect:
+    def feet(self) -> Rect:
         """The strip at the bottom of the player's box where the feet are."""
         return Rect(self.rect.left, self.rect.bottom, self.rect.width, FEET_HEIGHT)

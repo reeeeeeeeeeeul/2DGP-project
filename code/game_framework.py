@@ -17,6 +17,8 @@ class GameFramework:
     def __init__(self) -> None:
         self.scenes = []
         self.running = False
+        # Shows collision boxes over the game; toggled with the \ key.
+        self.debug_mode = False
 
     def run(self) -> None:
         # Imported here so Pico2D is initialized before scenes load assets.

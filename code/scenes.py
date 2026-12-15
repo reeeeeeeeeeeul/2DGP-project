@@ -3,6 +3,7 @@
 
 import pico2d
 
+import debug_view
 import sounds
 from carried_items import Potion, bow_image
 from decoration import RESOURCE_ROOT
@@ -50,6 +51,7 @@ ROUND_KEYS = {
     pico2d.SDLK_2: 2, pico2d.SDLK_KP_2: 2,
     pico2d.SDLK_3: 3, pico2d.SDLK_KP_3: 3,
 }
+DEBUG_KEY = pico2d.SDLK_BACKSLASH
 COUNTER_SPACING = 3  # UI pixels between the counters on the right.
 # The round title shows for this many seconds, fading in and out.
 ROUND_TITLE_TIME = 2.5
@@ -171,6 +173,9 @@ class GameScene(Scene):
         if is_key(event, pico2d.SDLK_ESCAPE):
             self.app.push(PauseScene(self.app))
             return
+        if is_key(event, DEBUG_KEY):
+            self.app.debug_mode = not self.app.debug_mode
+            return
         if event.type == pico2d.SDL_KEYDOWN and event.key in ROUND_KEYS:
             self._jump_to_round(ROUND_KEYS[event.key])
             return
@@ -222,9 +227,20 @@ class GameScene(Scene):
 
     def draw(self) -> None:
         self.world.draw()
+        if self.app.debug_mode:
+            self.world.draw_debug()
         self._draw_lives()
         self._draw_counters()
         self._draw_round_title()
+        if self.app.debug_mode:
+            self._draw_debug_legend()
+
+    def _draw_debug_legend(self) -> None:
+        """List what each box color means, below the hearts."""
+        style = self.app.style
+        heart_height = style.heart_full.h * style.scale * HEART_SCALE
+        top = self.app.height - style.px(HEART_MARGIN) - heart_height - style.px(10)
+        debug_view.draw_legend(style, style.px(HEART_MARGIN), top)
 
     def _draw_counters(self) -> None:
         """Show customers still to come and delighted customers, top-right."""

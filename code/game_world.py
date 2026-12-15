@@ -4,12 +4,13 @@ import math
 
 import pico2d
 
+import debug_view
+import sounds
 from camera import Camera
 from character import Character
 from customer import PATIENCE, Customer
 from decoration import ART_PIXEL
 from effects import Effects
-import sounds
 from carried_items import ICON_PIXEL, EmptyBottle, Potion, draw_icon
 from interactable import (
     Carried,
@@ -251,6 +252,32 @@ class GameWorld:
                 self.character.rect.centerx,
                 self.character.head_top + HELD_ITEM_GAP,
             )
+
+    def draw_debug(self) -> None:
+        """Show every collision box and interaction area (debug mode)."""
+        camera = self.camera
+        workshop = self.workshop_map
+        debug_view.draw_box(camera, workshop.rect, debug_view.BOUNDS[1], filled=False)
+        for item in workshop.interactables:
+            # The player can use the object while their center is within
+            # this distance of its box.
+            reach = INTERACTION_REACH + item.reach_bonus
+            debug_view.draw_box(camera, debug_view.grow(item.rect, reach),
+                                debug_view.REACH[1], filled=False, line_alpha=130)
+            debug_view.draw_box(camera, item.rect, debug_view.INTERACT[1],
+                                filled=item is self.focused)
+        for wall in workshop.collision_rects:
+            debug_view.draw_box(camera, wall, debug_view.WALL[1])
+        for footprint in workshop.footprints:
+            debug_view.draw_box(camera, footprint, debug_view.FOOTPRINT[1])
+        for customer in self._customers():
+            debug_view.draw_box(camera, customer.rect, debug_view.CUSTOMER[1])
+        player = self.character
+        debug_view.draw_box(camera, player.rect, debug_view.PLAYER[1])
+        debug_view.draw_box(camera, player.feet, debug_view.FEET[1])
+        # The player's center, from which reach is measured.
+        center = Rect(player.rect.centerx - 1.5, player.rect.centery - 1.5, 3, 3)
+        debug_view.draw_box(camera, center, debug_view.PLAYER[1])
 
     def _draw_cauldron_contents(self) -> None:
         """Show the icons of what has been put in the cauldron above it.
