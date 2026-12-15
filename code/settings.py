@@ -2,13 +2,18 @@
 
 import ctypes
 import json
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import pico2d
 
 
-SETTINGS_PATH = Path(__file__).parent.parent / "settings.json"
+if getattr(sys, "frozen", False):
+    # The packaged game keeps its settings beside the .exe.
+    SETTINGS_PATH = Path(sys.executable).parent / "settings.json"
+else:
+    SETTINGS_PATH = Path(__file__).parent.parent / "settings.json"
 VOLUME_STEPS = 10
 # Size of the window, relative to the screen, when not in fullscreen.
 WINDOWED_RATIO = 0.75
@@ -33,7 +38,10 @@ class Settings:
         return settings
 
     def save(self) -> None:
-        SETTINGS_PATH.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+        try:
+            SETTINGS_PATH.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+        except OSError:
+            pass  # E.g. the game is in a read-only folder; keep playing.
 
     def apply_volume(self) -> None:
         """Set the SDL_mixer volumes used by music and sound effects."""

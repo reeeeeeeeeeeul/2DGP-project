@@ -1,0 +1,4 @@
+# Made by build_exe.py (PyInstaller); rebuild instead of committing.
+build/
+dist/
+*.spec

@@ -1,5 +1,6 @@
 """Static or animated interior decorations placed on the art pixel grid."""
 
+import sys
 from pathlib import Path
 
 import pico2d
@@ -10,8 +11,9 @@ from rect import Rect
 
 # One art pixel covers this many world units.
 ART_PIXEL = 2
-# The project folder, one level above this code folder.
-PROJECT_ROOT = Path(__file__).parent.parent
+# The project folder, one level above this code folder. In the packaged
+# game (made by build_exe.py) the resources are unpacked to sys._MEIPASS.
+PROJECT_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).parent.parent))
 # All images and other assets live in this folder.
 RESOURCE_ROOT = PROJECT_ROOT / "resource"
 INTERIOR_ROOT = RESOURCE_ROOT / "CozyInteriors_v1.0" / "CozyInteriors"
